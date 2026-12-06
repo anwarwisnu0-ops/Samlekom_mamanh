@@ -121,7 +121,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun launchSelectedGame() {
+        private fun launchSelectedGame() {
         val exe = selectedExeFile
         if (exe == null || !exe.exists()) {
             appendLog("Error: Pilih file .exe terlebih dahulu.")
@@ -132,13 +132,21 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        val loaderFile = File(applicationInfo.nativeLibraryDir, "libproot-loader.so")
+        val prootTmp = File(cacheDir, "proot-tmp").apply { mkdirs() }
         val driver = spDriver.selectedItem.toString()
         val wrapper = spDxWrapper.selectedItem.toString()
-        appendLog("Menjalankan ${exe.name} dengan $driver & $wrapper...")
+
+        appendLog("Membuka Termux:X11 & menjalankan ${exe.name}...")
+        packageManager.getLaunchIntentForPackage("com.termux.x11")?.let {
+            startActivity(it)
+        } ?: appendLog("Info: Pasang aplikasi Termux:X11 di HP agar layar game tampil.")
 
         executor.execute {
             val code = NativeBridge.launchWithRuntime(
                 prootPath = containerManager.prootFile.absolutePath,
+                prootLoaderPath = loaderFile.absolutePath,
+                prootTmpDir = prootTmp.absolutePath,
                 rootfsDir = containerManager.rootfsDir.absolutePath,
                 box64Path = containerManager.box64File.absolutePath,
                 winePath = containerManager.wineFile.absolutePath,
