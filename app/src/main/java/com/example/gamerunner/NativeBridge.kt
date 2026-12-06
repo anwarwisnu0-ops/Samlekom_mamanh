@@ -9,6 +9,8 @@ object NativeBridge {
 
     external fun launchWithRuntime(
         prootPath: String,
+        prootLoaderPath: String,
+        prootTmpDir: String,
         rootfsDir: String,
         box64Path: String,
         winePath: String,
