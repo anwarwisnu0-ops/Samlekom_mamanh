@@ -1,6 +1,7 @@
 #include <jni.h>
 #include <android/log.h>
 #include <string>
+#include <vector>
 #include <cstdlib>
 #include <unistd.h>
 #include <sys/wait.h>
@@ -44,6 +45,8 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         jstring work_dir,
         jstring dx_wrapper,
         jstring graphics_driver,
+        jboolean show_fps,
+        jstring resolution,
         jobject callback) {
 
     const char* proot = env->GetStringUTFChars(proot_path, nullptr);
@@ -56,8 +59,9 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
     const char* cwd = env->GetStringUTFChars(work_dir, nullptr);
     const char* dx = env->GetStringUTFChars(dx_wrapper, nullptr);
     const char* drv = env->GetStringUTFChars(graphics_driver, nullptr);
+    const char* res = env->GetStringUTFChars(resolution, nullptr);
 
-    LOGI("Meluncurkan %s ke DISPLAY=:0 (driver=%s, dx=%s)", exe, drv, dx);
+    LOGI("Meluncurkan %s (res=%s, fps=%d)", exe, res, show_fps ? 1 : 0);
 
     int pipefd[2];
     if (pipe(pipefd) != 0) {
@@ -89,15 +93,21 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         setenv("WINEDEBUG", "-all", 1);
         setenv("RUNNER_DX_WRAPPER", dx, 1);
         setenv("RUNNER_GRAPHICS_DRIVER", drv, 1);
+
         if (std::string(dx) == "DXVK") {
             setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=n,b", 1);
+        }
+        if (show_fps == JNI_TRUE) {
+            setenv("DXVK_HUD", "fps,devinfo", 1);
         }
         if (std::string(drv).find("Turnip") != std::string::npos) {
             setenv("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json", 1);
         }
-        
+
         std::string bind_arg = std::string(cwd) + ":/mnt/game";
-        char* const argv[] = {
+        std::string desktop_arg = "/desktop=GameRunner," + std::string(res);
+
+        std::vector<char*> args = {
             const_cast<char*>(proot),
             const_cast<char*>("--kill-on-exit"),
             const_cast<char*>("--link2symlink"),
@@ -108,12 +118,17 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             const_cast<char*>("-b"), const_cast<char*>("/sys"),
             const_cast<char*>("-b"), const_cast<char*>(bind_arg.c_str()),
             const_cast<char*>(box64),
-            const_cast<char*>(wine),
-            const_cast<char*>(exe),
-            nullptr
+            const_cast<char*>(wine)
         };
 
-        execvp(proot, argv);
+        if (std::string(res) != "Native") {
+            args.push_back(const_cast<char*>("explorer"));
+            args.push_back(const_cast<char*>(desktop_arg.c_str()));
+        }
+        args.push_back(const_cast<char*>(exe));
+        args.push_back(nullptr);
+
+        execvp(proot, args.data());
         _exit(127);
     } else if (pid > 0) {
         if (pipefd[1] != -1) close(pipefd[1]);
@@ -156,6 +171,7 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
     env->ReleaseStringUTFChars(work_dir, cwd);
     env->ReleaseStringUTFChars(dx_wrapper, dx);
     env->ReleaseStringUTFChars(graphics_driver, drv);
+    env->ReleaseStringUTFChars(resolution, res);
 
     return exit_code;
 }
