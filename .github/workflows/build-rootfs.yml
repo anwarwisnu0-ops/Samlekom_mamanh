@@ -72,8 +72,9 @@ jobs:
           tar -cJf rootfs.tar.xz -C rootfs .
           ls -lh rootfs.tar.xz
 
-      - name: Upload rootfs.tar.xz Artifact
-        uses: actions/upload-artifact@v4
+      - name: Publish rootfs.tar.xz to GitHub Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: rootfs-arm64-box64-wine
-          path: rootfs.tar.xz
+          tag_name: v1.0-runtime,
+          files: rootfs.tar.xz
+
