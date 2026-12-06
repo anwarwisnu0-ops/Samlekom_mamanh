@@ -8,6 +8,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+
     steps:
       - name: Install build dependencies
         run: |
@@ -17,8 +18,6 @@ jobs:
             qemu-user-binfmt \
             qemu-user \
             binfmt-support \
-            gcc-aarch64-linux-gnu \
-            g++-aarch64-linux-gnu \
             cmake \
             git \
             curl \
@@ -29,6 +28,7 @@ jobs:
         run: |
           sudo debootstrap --arch=arm64 --variant=minbase bookworm ./rootfs http://deb.debian.org/debian
           sudo chown -R $USER:$USER ./rootfs
+
       - name: Install Vulkan, OpenGL & Audio libs in rootfs
         run: |
           sudo chroot ./rootfs apt-get update
@@ -40,8 +40,8 @@ jobs:
             ca-certificates
           sudo chroot ./rootfs apt-get clean
           sudo chown -R $USER:$USER ./rootfs
-          
-                    - name: Build Box64 inside rootfs (matching GLIBC)
+
+      - name: Build Box64 inside rootfs (matching GLIBC)
         run: |
           sudo chroot ./rootfs env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             build-essential cmake git
@@ -53,18 +53,16 @@ jobs:
           sudo chroot ./rootfs apt-get clean
           sudo chown -R $USER:$USER ./rootfs
 
-          sudo chown -R $USER:$USER ./rootfs
-          
       - name: Download Wine (x86_64) into rootfs
         run: |
           WINE_URL=$(curl -s https://api.github.com/repos/Kron4ek/Wine-Builds/releases/latest \
             | jq -r '.assets[] | select(.name | test("amd64\\.tar\\.xz$")) | .browser_download_url' \
             | head -n 1)
           echo "Downloading: $WINE_URL"
-          curl -L "$WINE_URL" -o wine.tar.xz
+          curl -fL "$WINE_URL" -o wine.tar.xz
           mkdir -p ./rootfs/opt/wine
           tar -xf wine.tar.xz -C ./rootfs/opt/wine --strip-components=1
-          
+
       - name: Download DXVK into rootfs
         run: |
           DXVK_URL=$(curl -s https://api.github.com/repos/doitsujin/dxvk/releases/latest \
@@ -88,4 +86,3 @@ jobs:
         with:
           tag_name: v1.0-runtime,
           files: rootfs.tar.xz
-
