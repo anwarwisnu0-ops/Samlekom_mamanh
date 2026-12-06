@@ -180,7 +180,7 @@ class MainActivity : AppCompatActivity() {
         } ?: appendLog("Info: Pasang aplikasi Termux:X11 di HP agar layar game tampil.")
 
         executor.execute {
-                        val code = NativeBridge.launchWithRuntime(
+                                    val code = NativeBridge.launchWithRuntime(
                 prootPath = containerManager.prootFile.absolutePath,
                 prootLoaderPath = loaderFile.absolutePath,
                 prootTmpDir = prootTmp.absolutePath,
