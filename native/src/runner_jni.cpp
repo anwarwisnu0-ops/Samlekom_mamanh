@@ -90,6 +90,10 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         setenv("HOME", "/root", 1);
         setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/wine/bin", 1);
         setenv("BOX64_DYNAREC", "1", 1);
+        setenv("BOX64_DYNAREC_BIGBLOCK", "2", 1);
+        setenv("BOX64_DYNAREC_FASTNAN", "1", 1);
+        setenv("BOX64_DYNAREC_FASTROUND", "1", 1);
+        setenv("WINEESYNC", "1", 1);
         setenv("WINEDEBUG", "-all", 1);
         setenv("RUNNER_DX_WRAPPER", dx, 1);
         setenv("RUNNER_GRAPHICS_DRIVER", drv, 1);
