@@ -9,8 +9,10 @@ import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.Settings
 import android.view.View
+import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.CheckBox
 import android.widget.Spinner
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
@@ -24,6 +26,8 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val RUNTIME_URL =
             "https://github.com/anwarwisnu0-ops/Samlekom_mamanh/releases/download/v1.0-runtime%2C/rootfs.tar.xz"
+        private const val PREFS_NAME = "game_runner_prefs"
+        private const val KEY_SAVED_GAMES = "saved_games_paths"
     }
 
     private lateinit var containerManager: ContainerManager
@@ -31,8 +35,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var tvLog: TextView
     private lateinit var spDriver: Spinner
     private lateinit var spDxWrapper: Spinner
+    private lateinit var spResolution: Spinner
+    private lateinit var spSavedGames: Spinner
+    private lateinit var cbFpsHud: CheckBox
     private lateinit var virtualGamepad: VirtualGamepadView
 
+    private val savedGamePaths = mutableListOf<String>()
     private var selectedExeFile: File? = null
     private val executor = Executors.newSingleThreadExecutor()
 
@@ -43,6 +51,7 @@ class MainActivity : AppCompatActivity() {
             val realFile = resolveRealStorageFile(uri)
             if (realFile != null && realFile.exists()) {
                 selectedExeFile = realFile
+                saveGameToHistory(realFile.absolutePath)
                 appendLog("Game dipilih: ${realFile.name}")
                 appendLog("Folder game: ${realFile.parent}")
             } else {
@@ -59,11 +68,15 @@ class MainActivity : AppCompatActivity() {
         tvLog = findViewById(R.id.tvLog)
         spDriver = findViewById(R.id.spDriver)
         spDxWrapper = findViewById(R.id.spDxWrapper)
+        spResolution = findViewById(R.id.spResolution)
+        spSavedGames = findViewById(R.id.spSavedGames)
+        cbFpsHud = findViewById(R.id.cbFpsHud)
         virtualGamepad = findViewById(R.id.virtualGamepad)
 
         containerManager = ContainerManager(this).apply { ensureDirectories() }
 
         setupSpinners()
+        loadSavedGames()
         requestStoragePermissionIfNeeded()
         checkNativeAndRuntime()
 
@@ -80,9 +93,57 @@ class MainActivity : AppCompatActivity() {
                 if (virtualGamepad.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
 
+        findViewById<Button>(R.id.btnResetRuntime).setOnClickListener {
+            appendLog("Menghapus runtime lama dan mengunduh ulang...")
+            executor.execute {
+                containerManager.resetRuntime()
+                runOnUiThread { checkNativeAndRuntime() }
+            }
+        }
+
         virtualGamepad.onButtonPressed = { btn ->
             appendLog("Input tombol virtual: $btn")
         }
+    }
+
+    private fun setupSpinners() {
+        val drivers = listOf("Turnip (Snapdragon)", "Vortek (Universal)", "VirGL")
+        val wrappers = listOf("DXVK", "WineD3D", "VKD3D")
+        val resolutions = listOf("1280x720", "800x600", "1920x1080", "Native")
+        spDriver.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, drivers)
+        spDxWrapper.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, wrappers)
+        spResolution.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, resolutions)
+    }
+
+    private fun loadSavedGames() {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val rawSet = prefs.getStringSet(KEY_SAVED_GAMES, emptySet()) ?: emptySet()
+        savedGamePaths.clear()
+        savedGamePaths.addAll(rawSet.filter { File(it).exists() })
+
+        val labels = if (savedGamePaths.isEmpty()) {
+            listOf("Belum ada game tersimpan")
+        } else {
+            savedGamePaths.map { File(it).name }
+        }
+
+        spSavedGames.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
+        spSavedGames.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (savedGamePaths.isNotEmpty() && position in savedGamePaths.indices) {
+                    selectedExeFile = File(savedGamePaths[position])
+                }
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+    }
+
+    private fun saveGameToHistory(path: String) {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val updated = (prefs.getStringSet(KEY_SAVED_GAMES, emptySet()) ?: emptySet()).toMutableSet()
+        updated.add(path)
+        prefs.edit().putStringSet(KEY_SAVED_GAMES, updated).apply()
+        loadSavedGames()
     }
 
     private fun requestStoragePermissionIfNeeded() {
@@ -115,13 +176,6 @@ class MainActivity : AppCompatActivity() {
             }
         }
         return null
-    }
-
-    private fun setupSpinners() {
-        val drivers = listOf("Turnip (Snapdragon)", "Vortek (Universal)", "VirGL")
-        val wrappers = listOf("DXVK", "WineD3D", "VKD3D")
-        spDriver.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, drivers)
-        spDxWrapper.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, wrappers)
     }
 
     private fun checkNativeAndRuntime() {
@@ -174,9 +228,11 @@ class MainActivity : AppCompatActivity() {
         val prootTmp = File(cacheDir, "proot-tmp").apply { mkdirs() }
         val driver = spDriver.selectedItem.toString()
         val wrapper = spDxWrapper.selectedItem.toString()
+        val resolution = spResolution.selectedItem.toString()
+        val showFps = cbFpsHud.isChecked
         val containerExePath = "/mnt/game/${exe.name}"
 
-        appendLog("Membuka Termux:X11 & menjalankan $containerExePath...")
+        appendLog("Membuka Termux:X11 & menjalankan $containerExePath ($resolution)...")
         packageManager.getLaunchIntentForPackage("com.termux.x11")?.let {
             startActivity(it)
         } ?: appendLog("Info: Pasang aplikasi Termux:X11 di HP agar layar game tampil.")
@@ -193,6 +249,8 @@ class MainActivity : AppCompatActivity() {
                 workDir = exe.parent ?: filesDir.absolutePath,
                 dxWrapper = wrapper,
                 graphicsDriver = driver,
+                showFps = showFps,
+                resolution = resolution,
                 callback = object : NativeBridge.LogCallback {
                     override fun onNativeLog(line: String) {
                         runOnUiThread { tvLog.append(line) }
