@@ -16,7 +16,7 @@ class ContainerManager(private val context: Context) {
 
     val runtimeDir: File = File(context.filesDir, "runtime")
     val rootfsDir: File = File(runtimeDir, "rootfs")
-    val prootFile: File = File(runtimeDir, "bin/proot")
+    val prootFile: File = File(context.applicationInfo.nativeLibraryDir, "libproot.so")
     val box64File: File = File(rootfsDir, "usr/local/bin/box64")
     val wineFile: File = File(rootfsDir, "opt/wine/bin/wine64")
 
