@@ -29,7 +29,7 @@ for ABI in "${ABIS[@]}"; do
     -DANDROID_ABI="$ABI" \
     -DANDROID_PLATFORM="android-${ANDROID_API}" \
     -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
-    -DANDROID_STL=c++_shared
+    -DANDROID_STL=c++_static
 
   cmake --build "$BUILD_DIR" --parallel "$CPU_COUNT"
   cp -f "$BUILD_DIR/libgame_runner.so" "$JNILIBS_DIR/$ABI/"
