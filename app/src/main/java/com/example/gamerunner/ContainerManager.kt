@@ -18,7 +18,11 @@ class ContainerManager(private val context: Context) {
     val rootfsDir: File = File(runtimeDir, "rootfs")
     val prootFile: File = File(context.applicationInfo.nativeLibraryDir, "libproot.so")
     val box64File: File = File(rootfsDir, "usr/local/bin/box64")
-    val wineFile: File = File(rootfsDir, "opt/wine/bin/wine64")
+    val wineFile: File
+        get() {
+            val w64 = File(rootfsDir, "opt/wine/bin/wine64")
+            return if (w64.exists()) w64 else File(rootfsDir, "opt/wine/bin/wine")
+        }
 
     fun ensureDirectories() {
         runtimeDir.mkdirs()
