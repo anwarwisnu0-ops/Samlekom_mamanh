@@ -92,7 +92,10 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         if (std::string(dx) == "DXVK") {
             setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=n,b", 1);
         }
-
+        if (std::string(drv).find("Turnip") != std::string::npos) {
+            setenv("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json", 1);
+        }
+        
         std::string bind_arg = std::string(cwd) + ":/mnt/game";
         char* const argv[] = {
             const_cast<char*>(proot),
