@@ -5,6 +5,10 @@ object NativeBridge {
         System.loadLibrary("game_runner")
     }
 
+    interface LogCallback {
+        fun onNativeLog(line: String)
+    }
+
     external fun getRuntimeInfo(): String
 
     external fun launchWithRuntime(
@@ -17,6 +21,7 @@ object NativeBridge {
         exePath: String,
         workDir: String,
         dxWrapper: String,
-        graphicsDriver: String
+        graphicsDriver: String,
+        callback: LogCallback
     ): Int
 }
