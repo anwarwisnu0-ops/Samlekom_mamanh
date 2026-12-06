@@ -14,6 +14,12 @@ import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
 
+    companion object {
+        // Ganti dengan link rootfs.tar.xz dari menu Releases GitHub kamu
+        private const val RUNTIME_URL = 
+            "https://github.com/anwarwisnu0-ops/Samlekom_mamanh/releases/tag/v1.0-runtime%2C#:~:text=build%2Drootfs.yml-,Assets,-3"
+    }
+
     private lateinit var containerManager: ContainerManager
     private lateinit var tvStatus: TextView
     private lateinit var tvLog: TextView
@@ -76,13 +82,43 @@ class MainActivity : AppCompatActivity() {
 
     private fun checkNativeAndRuntime() {
         val bridgeInfo = NativeBridge.getRuntimeInfo()
-        val missing = containerManager.missingComponents()
-        tvStatus.text = if (missing.isEmpty()) {
-            "$bridgeInfo | Runtime siap"
-        } else {
-            "$bridgeInfo | Menunggu runtime: ${missing.joinToString(", ")}"
+        if (containerManager.isRuntimeReady()) {
+            tvStatus.text = "$bridgeInfo | Runtime siap"
+            return
         }
-        appendLog("Direktori runtime: ${containerManager.runtimeDir.absolutePath}")
+
+        if (RUNTIME_URL.contains("USERNAME/REPO")) {
+            val missing = containerManager.missingComponents().joinToString(", ")
+            tvStatus.text = "$bridgeInfo | Menunggu runtime: $missing"
+            appendLog("Isi RUNTIME_URL di MainActivity.kt untuk unduh otomatis.")
+            return
+        }
+
+        // Jalankan unduh & ekstrak di background thread agar aplikasi tidak macet
+        tvStatus.text = "$bridgeInfo | Menyiapkan runtime..."
+        executor.execute {
+            val success = containerManager.downloadAndExtractRuntime(
+                downloadUrl = RUNTIME_URL,
+                onStatus = { status ->
+                    runOnUiThread {
+                        tvStatus.text = status
+                        appendLog(status)
+                    }
+                },
+                onProgress = { percent ->
+                    runOnUiThread {
+                        tvStatus.text = "Mengunduh runtime: $percent%"
+                    }
+                }
+            )
+            runOnUiThread {
+                if (success && containerManager.isRuntimeReady()) {
+                    tvStatus.text = "$bridgeInfo | Runtime siap"
+                } else {
+                    tvStatus.text = "$bridgeInfo | Gagal menyiapkan runtime"
+                }
+            }
+        }
     }
 
     private fun launchSelectedGame() {
@@ -92,7 +128,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         if (!containerManager.isRuntimeReady()) {
-            appendLog("Error: Biner runtime belum terpasang di ${containerManager.runtimeDir.absolutePath}")
+            appendLog("Error: Runtime belum siap di ${containerManager.runtimeDir.absolutePath}")
             return
         }
 
