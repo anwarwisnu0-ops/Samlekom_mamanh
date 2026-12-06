@@ -52,6 +52,19 @@ jobs:
           curl -L "$WINE_URL" -o wine.tar.xz
           mkdir -p ./rootfs/opt/wine
           tar -xf wine.tar.xz -C ./rootfs/opt/wine --strip-components=1
+          
+      - name: Download DXVK into rootfs
+        run: |
+          DXVK_URL=$(curl -s https://api.github.com/repos/doitsujin/dxvk/releases/latest \
+            | jq -r '.assets[] | select(.name | test("^dxvk-[0-9.]+\\.tar\\.gz$")) | .browser_download_url' \
+            | head -n 1)
+          echo "Downloading DXVK: $DXVK_URL"
+          curl -fL "$DXVK_URL" -o dxvk.tar.gz
+          mkdir -p /tmp/dxvk
+          tar -xf dxvk.tar.gz -C /tmp/dxvk --strip-components=1
+          mkdir -p ./rootfs/opt/wine/lib/wine/x86_64-windows ./rootfs/opt/wine/lib/wine/i386-windows
+          cp -f /tmp/dxvk/x64/*.dll ./rootfs/opt/wine/lib/wine/x86_64-windows/
+          cp -f /tmp/dxvk/x32/*.dll ./rootfs/opt/wine/lib/wine/i386-windows/
 
       - name: Package rootfs.tar.xz
         run: |
