@@ -13,7 +13,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             debootstrap \
-            qemu-user-static \
+            qemu-user-binfmt \
+            qemu-user \
             binfmt-support \
             gcc-aarch64-linux-gnu \
             g++-aarch64-linux-gnu \
@@ -25,7 +26,7 @@ jobs:
 
       - name: Create Debian Bookworm ARM64 rootfs
         run: |
-          sudo qemu-debootstrap --arch=arm64 --variant=minbase bookworm ./rootfs http://deb.debian.org/debian
+          sudo debootstrap --arch=arm64 --variant=minbase bookworm ./rootfs http://deb.debian.org/debian
           sudo chown -R $USER:$USER ./rootfs
 
       - name: Build Box64 for ARM64
@@ -62,4 +63,3 @@ jobs:
         with:
           name: rootfs-arm64-box64-wine
           path: rootfs.tar.xz
-          
