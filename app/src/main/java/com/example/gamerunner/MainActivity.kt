@@ -151,7 +151,9 @@ class MainActivity : AppCompatActivity() {
                 if (success && containerManager.isRuntimeReady()) {
                     tvStatus.text = "$bridgeInfo | Runtime siap"
                 } else {
-                    tvStatus.text = "$bridgeInfo | Gagal menyiapkan runtime"
+                    val missing = containerManager.missingComponents().joinToString(", ")
+                    tvStatus.text = "$bridgeInfo | Gagal: $missing"
+                    appendLog("Komponen belum ditemukan: $missing")
                 }
             }
         }
