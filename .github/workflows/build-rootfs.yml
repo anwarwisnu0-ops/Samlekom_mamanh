@@ -6,7 +6,8 @@ on:
 jobs:
   build-rootfs:
     runs-on: ubuntu-latest
-
+    permissions:
+      contents: write
     steps:
       - name: Install build dependencies
         run: |
