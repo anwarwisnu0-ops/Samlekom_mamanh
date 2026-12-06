@@ -53,6 +53,21 @@ jobs:
           chmod +x scripts/build_native.sh
           ./scripts/build_native.sh
 
+      - name: Build PRoot (Android ARM64) into jniLibs
+        run: |
+          CC="${ANDROID_NDK_HOME}/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android26-clang"
+          git clone --depth=1 https://github.com/termux/proot.git /tmp/proot
+          curl -L https://www.samba.org/ftp/talloc/talloc-2.4.2.tar.gz -o /tmp/talloc.tar.gz
+          tar -xf /tmp/talloc.tar.gz -C /tmp
+          mkdir -p /tmp/talloc-inc
+          cp /tmp/talloc-2.4.2/talloc.h /tmp/talloc-inc/
+          "$CC" -O2 -fPIE -c /tmp/talloc-2.4.2/talloc.c -o /tmp/talloc.o -I/tmp/talloc-inc
+          make -C /tmp/proot/src CC="$CC" PKG_CONFIG=true \
+            CFLAGS="-O2 -I/tmp/talloc-inc -D_FILE_OFFSET_BITS=64" \
+            LDFLAGS="/tmp/talloc.o"
+          mkdir -p app/src/main/jniLibs/arm64-v8a
+          cp /tmp/proot/src/proot app/src/main/jniLibs/arm64-v8a/libproot.so
+
       - name: Build Debug APK
         if: ${{ (github.event.inputs.build_type || 'debug') == 'debug' }}
         run: gradle assembleDebug --stacktrace
