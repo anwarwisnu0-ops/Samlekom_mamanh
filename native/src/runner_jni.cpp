@@ -80,10 +80,6 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             close(pipefd[1]);
         }
 
-        if (chdir(cwd) != 0) {
-            _exit(126);
-        }
-
         setenv("PROOT_LOADER", loader, 1);
         setenv("PROOT_TMP_DIR", tmp_dir, 1);
         setenv("DISPLAY", ":0", 1);
@@ -110,6 +106,9 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
 
         std::string bind_arg = std::string(cwd) + ":/mnt/game";
         std::string desktop_arg = "/desktop=GameRunner," + std::string(res);
+        std::string guest_wine = (std::string(wine).find("wine64") != std::string::npos)
+            ? "/opt/wine/bin/wine64"
+            : "/opt/wine/bin/wine";
 
         std::vector<char*> args = {
             const_cast<char*>(proot),
@@ -117,12 +116,13 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             const_cast<char*>("--link2symlink"),
             const_cast<char*>("-0"),
             const_cast<char*>("-r"), const_cast<char*>(rootfs),
+            const_cast<char*>("-w"), const_cast<char*>("/mnt/game"),
             const_cast<char*>("-b"), const_cast<char*>("/dev"),
             const_cast<char*>("-b"), const_cast<char*>("/proc"),
             const_cast<char*>("-b"), const_cast<char*>("/sys"),
             const_cast<char*>("-b"), const_cast<char*>(bind_arg.c_str()),
-            const_cast<char*>(box64),
-            const_cast<char*>(wine)
+            const_cast<char*>("/usr/local/bin/box64"),
+            const_cast<char*>(guest_wine.c_str())
         };
 
         if (std::string(res) != "Native") {
