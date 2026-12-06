@@ -180,7 +180,7 @@ class MainActivity : AppCompatActivity() {
         } ?: appendLog("Info: Pasang aplikasi Termux:X11 di HP agar layar game tampil.")
 
         executor.execute {
-            val code = NativeBridge.launchWithRuntime(
+                        val code = NativeBridge.launchWithRuntime(
                 prootPath = containerManager.prootFile.absolutePath,
                 prootLoaderPath = loaderFile.absolutePath,
                 prootTmpDir = prootTmp.absolutePath,
@@ -190,13 +190,14 @@ class MainActivity : AppCompatActivity() {
                 exePath = containerExePath,
                 workDir = exe.parent ?: filesDir.absolutePath,
                 dxWrapper = wrapper,
-                graphicsDriver = driver
+                graphicsDriver = driver,
+                callback = object : NativeBridge.LogCallback {
+                    override fun onNativeLog(line: String) {
+                        runOnUiThread { tvLog.append(line) }
+                    }
+                }
             )
-            runOnUiThread {
-                appendLog("Proses selesai dengan kode keluar: $code")
-            }
-        }
-    }
+
 
     private fun appendLog(msg: String) {
         tvLog.append("$msg\n")
