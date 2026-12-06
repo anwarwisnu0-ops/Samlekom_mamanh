@@ -1,177 +1,29 @@
-#include <jni.h>
-#include <android/log.h>
-#include <string>
-#include <vector>
-#include <cstdlib>
-#include <unistd.h>
-#include <sys/wait.h>
+package com.example.gamerunner
 
-#define LOG_TAG "GameRunnerJNI"
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
-
-static std::string sanitizeAscii(const char* raw, ssize_t len) {
-    std::string out;
-    out.reserve(len);
-    for (ssize_t i = 0; i < len; ++i) {
-        unsigned char c = static_cast<unsigned char>(raw[i]);
-        if (c == '\n' || c == '\r' || c == '\t' || (c >= 0x20 && c <= 0x7E)) {
-            out.push_back(static_cast<char>(c));
-        } else {
-            out.push_back('?');
-        }
-    }
-    return out;
-}
-
-extern "C" JNIEXPORT jstring JNICALL
-Java_com_example_gamerunner_NativeBridge_getRuntimeInfo(JNIEnv* env, jobject /* thiz */) {
-    std::string info = "Native Game Runner NDK Bridge Ready (ARM64)";
-    LOGI("%s", info.c_str());
-    return env->NewStringUTF(info.c_str());
-}
-
-extern "C" JNIEXPORT jint JNICALL
-Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
-        JNIEnv* env,
-        jobject /* thiz */,
-        jstring proot_path,
-        jstring proot_loader_path,
-        jstring proot_tmp_dir,
-        jstring rootfs_dir,
-        jstring box64_path,
-        jstring wine_path,
-        jstring exe_path,
-        jstring work_dir,
-        jstring dx_wrapper,
-        jstring graphics_driver,
-        jboolean show_fps,
-        jstring resolution,
-        jobject callback) {
-
-    const char* proot = env->GetStringUTFChars(proot_path, nullptr);
-    const char* loader = env->GetStringUTFChars(proot_loader_path, nullptr);
-    const char* tmp_dir = env->GetStringUTFChars(proot_tmp_dir, nullptr);
-    const char* rootfs = env->GetStringUTFChars(rootfs_dir, nullptr);
-    const char* box64 = env->GetStringUTFChars(box64_path, nullptr);
-    const char* wine = env->GetStringUTFChars(wine_path, nullptr);
-    const char* exe = env->GetStringUTFChars(exe_path, nullptr);
-    const char* cwd = env->GetStringUTFChars(work_dir, nullptr);
-    const char* dx = env->GetStringUTFChars(dx_wrapper, nullptr);
-    const char* drv = env->GetStringUTFChars(graphics_driver, nullptr);
-    const char* res = env->GetStringUTFChars(resolution, nullptr);
-
-    LOGI("Meluncurkan %s (res=%s, fps=%d)", exe, res, show_fps ? 1 : 0);
-
-    int pipefd[2];
-    if (pipe(pipefd) != 0) {
-        pipefd[0] = -1;
-        pipefd[1] = -1;
+object NativeBridge {
+    init {
+        System.loadLibrary("game_runner")
     }
 
-    pid_t pid = fork();
-    int exit_code = -1;
-
-    if (pid == 0) {
-        if (pipefd[0] != -1) close(pipefd[0]);
-        if (pipefd[1] != -1) {
-            dup2(pipefd[1], STDOUT_FILENO);
-            dup2(pipefd[1], STDERR_FILENO);
-            close(pipefd[1]);
-        }
-
-        if (chdir(cwd) != 0) {
-            _exit(126);
-        }
-
-        setenv("PROOT_LOADER", loader, 1);
-        setenv("PROOT_TMP_DIR", tmp_dir, 1);
-        setenv("DISPLAY", ":0", 1);
-        setenv("HOME", "/root", 1);
-        setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/wine/bin", 1);
-        setenv("BOX64_DYNAREC", "1", 1);
-        setenv("WINEDEBUG", "-all", 1);
-        setenv("RUNNER_DX_WRAPPER", dx, 1);
-        setenv("RUNNER_GRAPHICS_DRIVER", drv, 1);
-
-        if (std::string(dx) == "DXVK") {
-            setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=n,b", 1);
-        }
-        if (show_fps == JNI_TRUE) {
-            setenv("DXVK_HUD", "fps,devinfo", 1);
-        }
-        if (std::string(drv).find("Turnip") != std::string::npos) {
-            setenv("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json", 1);
-        }
-
-        std::string bind_arg = std::string(cwd) + ":/mnt/game";
-        std::string desktop_arg = "/desktop=GameRunner," + std::string(res);
-
-        std::vector<char*> args = {
-            const_cast<char*>(proot),
-            const_cast<char*>("--kill-on-exit"),
-            const_cast<char*>("--link2symlink"),
-            const_cast<char*>("-0"),
-            const_cast<char*>("-r"), const_cast<char*>(rootfs),
-            const_cast<char*>("-b"), const_cast<char*>("/dev"),
-            const_cast<char*>("-b"), const_cast<char*>("/proc"),
-            const_cast<char*>("-b"), const_cast<char*>("/sys"),
-            const_cast<char*>("-b"), const_cast<char*>(bind_arg.c_str()),
-            const_cast<char*>(box64),
-            const_cast<char*>(wine)
-        };
-
-        if (std::string(res) != "Native") {
-            args.push_back(const_cast<char*>("explorer"));
-            args.push_back(const_cast<char*>(desktop_arg.c_str()));
-        }
-        args.push_back(const_cast<char*>(exe));
-        args.push_back(nullptr);
-
-        execvp(proot, args.data());
-        _exit(127);
-    } else if (pid > 0) {
-        if (pipefd[1] != -1) close(pipefd[1]);
-
-        jclass cbClass = callback ? env->GetObjectClass(callback) : nullptr;
-        jmethodID cbMethod = cbClass ? env->GetMethodID(cbClass, "onNativeLog", "(Ljava/lang/String;)V") : nullptr;
-
-        if (pipefd[0] != -1) {
-            char buf[1024];
-            ssize_t n;
-            while ((n = read(pipefd[0], buf, sizeof(buf))) > 0) {
-                std::string clean = sanitizeAscii(buf, n);
-                LOGI("%s", clean.c_str());
-                if (cbMethod != nullptr) {
-                    jstring jmsg = env->NewStringUTF(clean.c_str());
-                    env->CallVoidMethod(callback, cbMethod, jmsg);
-                    env->DeleteLocalRef(jmsg);
-                }
-            }
-            close(pipefd[0]);
-        }
-
-        int status = 0;
-        if (waitpid(pid, &status, 0) > 0 && WIFEXITED(status)) {
-            exit_code = WEXITSTATUS(status);
-        }
-    } else {
-        LOGE("Gagal melakukan fork() proses native");
-        if (pipefd[0] != -1) close(pipefd[0]);
-        if (pipefd[1] != -1) close(pipefd[1]);
+    interface LogCallback {
+        fun onNativeLog(line: String)
     }
 
-    env->ReleaseStringUTFChars(proot_path, proot);
-    env->ReleaseStringUTFChars(proot_loader_path, loader);
-    env->ReleaseStringUTFChars(proot_tmp_dir, tmp_dir);
-    env->ReleaseStringUTFChars(rootfs_dir, rootfs);
-    env->ReleaseStringUTFChars(box64_path, box64);
-    env->ReleaseStringUTFChars(wine_path, wine);
-    env->ReleaseStringUTFChars(exe_path, exe);
-    env->ReleaseStringUTFChars(work_dir, cwd);
-    env->ReleaseStringUTFChars(dx_wrapper, dx);
-    env->ReleaseStringUTFChars(graphics_driver, drv);
-    env->ReleaseStringUTFChars(resolution, res);
+    external fun getRuntimeInfo(): String
 
-    return exit_code;
+    external fun launchWithRuntime(
+        prootPath: String,
+        prootLoaderPath: String,
+        prootTmpDir: String,
+        rootfsDir: String,
+        box64Path: String,
+        winePath: String,
+        exePath: String,
+        workDir: String,
+        dxWrapper: String,
+        graphicsDriver: String,
+        showFps: Boolean,
+        resolution: String,
+        callback: LogCallback
+    ): Int
 }
