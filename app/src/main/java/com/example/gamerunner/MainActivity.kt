@@ -17,7 +17,7 @@ class MainActivity : AppCompatActivity() {
     companion object {
         // Ganti dengan link rootfs.tar.xz dari menu Releases GitHub kamu
         private const val RUNTIME_URL = 
-            "https://github.com/anwarwisnu0-ops/Samlekom_mamanh/releases/tag/v1.0-runtime%2C#:~:text=build%2Drootfs.yml-,Assets,-3"
+            "https://github.com/anwarwisnu0-ops/Samlekom_mamanh/releases/download/v1.0-runtime%2C/rootfs.tar.xz"
     }
 
     private lateinit var containerManager: ContainerManager
