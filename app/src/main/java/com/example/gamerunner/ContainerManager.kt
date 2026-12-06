@@ -29,7 +29,13 @@ class ContainerManager(private val context: Context) {
         rootfsDir.mkdirs()
         File(runtimeDir, "bin").mkdirs()
     }
-
+    fun resetRuntime() {
+        if (rootfsDir.exists()) {
+            rootfsDir.deleteRecursively()
+        }
+        ensureDirectories()
+    }
+    
     fun isRuntimeReady(): Boolean {
         return prootFile.exists() && box64File.exists() && wineFile.exists()
     }
