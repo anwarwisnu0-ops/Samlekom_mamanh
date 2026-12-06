@@ -84,6 +84,9 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         setenv("PROOT_TMP_DIR", tmp_dir, 1);
         setenv("DISPLAY", ":0", 1);
         setenv("HOME", "/root", 1);
+        setenv("TMPDIR", "/tmp", 1);
+        setenv("WINEPREFIX", "/root/.wine", 1);
+        setenv("WINESERVER", "/opt/wine/bin/wineserver", 1);
         setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/wine/bin", 1);
         setenv("BOX64_DYNAREC", "1", 1);
         setenv("BOX64_DYNAREC_BIGBLOCK", "2", 1);
@@ -91,8 +94,6 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         setenv("BOX64_DYNAREC_FASTROUND", "1", 1);
         setenv("WINEESYNC", "1", 1);
         setenv("WINEDEBUG", "-all", 1);
-        setenv("RUNNER_DX_WRAPPER", dx, 1);
-        setenv("RUNNER_GRAPHICS_DRIVER", drv, 1);
 
         if (std::string(dx) == "DXVK") {
             setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=n,b", 1);
@@ -104,11 +105,17 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             setenv("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json", 1);
         }
 
-        std::string bind_arg = std::string(cwd) + ":/mnt/game";
-        std::string desktop_arg = "/desktop=GameRunner," + std::string(res);
+        std::string bind_game = std::string(cwd) + ":/mnt/game";
+        std::string bind_shm = std::string(rootfs) + "/tmp:/dev/shm";
         std::string guest_wine = (std::string(wine).find("wine64") != std::string::npos)
             ? "/opt/wine/bin/wine64"
             : "/opt/wine/bin/wine";
+
+        std::string wine_cmd = "/usr/local/bin/box64 /opt/wine/bin/wineserver -p 5 && /usr/local/bin/box64 " + guest_wine + " ";
+        if (std::string(res) != "Native") {
+            wine_cmd += "explorer /desktop=GameRunner," + std::string(res) + " ";
+        }
+        wine_cmd += "\"" + std::string(exe) + "\"";
 
         std::vector<char*> args = {
             const_cast<char*>(proot),
@@ -120,17 +127,13 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             const_cast<char*>("-b"), const_cast<char*>("/dev"),
             const_cast<char*>("-b"), const_cast<char*>("/proc"),
             const_cast<char*>("-b"), const_cast<char*>("/sys"),
-            const_cast<char*>("-b"), const_cast<char*>(bind_arg.c_str()),
-            const_cast<char*>("/usr/local/bin/box64"),
-            const_cast<char*>(guest_wine.c_str())
+            const_cast<char*>("-b"), const_cast<char*>(bind_shm.c_str()),
+            const_cast<char*>("-b"), const_cast<char*>(bind_game.c_str()),
+            const_cast<char*>("/bin/sh"),
+            const_cast<char*>("-c"),
+            const_cast<char*>(wine_cmd.c_str()),
+            nullptr
         };
-
-        if (std::string(res) != "Native") {
-            args.push_back(const_cast<char*>("explorer"));
-            args.push_back(const_cast<char*>(desktop_arg.c_str()));
-        }
-        args.push_back(const_cast<char*>(exe));
-        args.push_back(nullptr);
 
         execvp(proot, args.data());
         _exit(127);
