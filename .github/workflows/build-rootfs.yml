@@ -1,0 +1,65 @@
+name: Build Rootfs (Debian ARM64 + Box64 + Wine)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-rootfs:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            debootstrap \
+            qemu-user-static \
+            binfmt-support \
+            gcc-aarch64-linux-gnu \
+            g++-aarch64-linux-gnu \
+            cmake \
+            git \
+            curl \
+            jq \
+            xz-utils
+
+      - name: Create Debian Bookworm ARM64 rootfs
+        run: |
+          sudo qemu-debootstrap --arch=arm64 --variant=minbase bookworm ./rootfs http://deb.debian.org/debian
+          sudo chown -R $USER:$USER ./rootfs
+
+      - name: Build Box64 for ARM64
+        run: |
+          git clone --depth=1 https://github.com/ptitSeb/box64.git
+          mkdir -p box64/build && cd box64/build
+          cmake .. \
+            -DARM_DYNAREC=ON \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DCMAKE_C_COMPILER=aarch64-linux-gnu-gcc \
+            -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++
+          make -j$(nproc)
+          mkdir -p ../../rootfs/usr/local/bin
+          cp box64 ../../rootfs/usr/local/bin/box64
+          chmod +x ../../rootfs/usr/local/bin/box64
+
+      - name: Download Wine (x86_64) into rootfs
+        run: |
+          WINE_URL=$(curl -s https://api.github.com/repos/Kron4ek/Wine-Builds/releases/latest \
+            | jq -r '.assets[] | select(.name | test("amd64\\.tar\\.xz$")) | .browser_download_url' \
+            | head -n 1)
+          echo "Downloading: $WINE_URL"
+          curl -L "$WINE_URL" -o wine.tar.xz
+          mkdir -p ./rootfs/opt/wine
+          tar -xf wine.tar.xz -C ./rootfs/opt/wine --strip-components=1
+
+      - name: Package rootfs.tar.xz
+        run: |
+          tar -cJf rootfs.tar.xz -C rootfs .
+          ls -lh rootfs.tar.xz
+
+      - name: Upload rootfs.tar.xz Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: rootfs-arm64-box64-wine
+          path: rootfs.tar.xz
+          
