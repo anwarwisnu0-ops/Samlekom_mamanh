@@ -1,7 +1,6 @@
 #include <jni.h>
 #include <android/log.h>
 #include <string>
-#include <vector>
 #include <cstdlib>
 #include <unistd.h>
 #include <sys/wait.h>
@@ -22,6 +21,8 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         JNIEnv* env,
         jobject /* thiz */,
         jstring proot_path,
+        jstring proot_loader_path,
+        jstring proot_tmp_dir,
         jstring rootfs_dir,
         jstring box64_path,
         jstring wine_path,
@@ -31,6 +32,8 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         jstring graphics_driver) {
 
     const char* proot = env->GetStringUTFChars(proot_path, nullptr);
+    const char* loader = env->GetStringUTFChars(proot_loader_path, nullptr);
+    const char* tmp_dir = env->GetStringUTFChars(proot_tmp_dir, nullptr);
     const char* rootfs = env->GetStringUTFChars(rootfs_dir, nullptr);
     const char* box64 = env->GetStringUTFChars(box64_path, nullptr);
     const char* wine = env->GetStringUTFChars(wine_path, nullptr);
@@ -39,7 +42,7 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
     const char* dx = env->GetStringUTFChars(dx_wrapper, nullptr);
     const char* drv = env->GetStringUTFChars(graphics_driver, nullptr);
 
-    LOGI("Meluncurkan %s (driver=%s, dx=%s)", exe, drv, dx);
+    LOGI("Meluncurkan %s ke DISPLAY=:0 (driver=%s, dx=%s)", exe, drv, dx);
 
     pid_t pid = fork();
     int exit_code = -1;
@@ -49,6 +52,11 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             _exit(126);
         }
 
+        setenv("PROOT_LOADER", loader, 1);
+        setenv("PROOT_TMP_DIR", tmp_dir, 1);
+        setenv("DISPLAY", ":0", 1);
+        setenv("HOME", "/root", 1);
+        setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/wine/bin", 1);
         setenv("BOX64_DYNAREC", "1", 1);
         setenv("WINEDEBUG", "-all", 1);
         setenv("RUNNER_DX_WRAPPER", dx, 1);
@@ -57,7 +65,13 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         std::string bind_arg = std::string(cwd) + ":/mnt/game";
         char* const argv[] = {
             const_cast<char*>(proot),
+            const_cast<char*>("--kill-on-exit"),
+            const_cast<char*>("--link2symlink"),
+            const_cast<char*>("-0"),
             const_cast<char*>("-r"), const_cast<char*>(rootfs),
+            const_cast<char*>("-b"), const_cast<char*>("/dev"),
+            const_cast<char*>("-b"), const_cast<char*>("/proc"),
+            const_cast<char*>("-b"), const_cast<char*>("/sys"),
             const_cast<char*>("-b"), const_cast<char*>(bind_arg.c_str()),
             const_cast<char*>(box64),
             const_cast<char*>(wine),
@@ -77,6 +91,8 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
     }
 
     env->ReleaseStringUTFChars(proot_path, proot);
+    env->ReleaseStringUTFChars(proot_loader_path, loader);
+    env->ReleaseStringUTFChars(proot_tmp_dir, tmp_dir);
     env->ReleaseStringUTFChars(rootfs_dir, rootfs);
     env->ReleaseStringUTFChars(box64_path, box64);
     env->ReleaseStringUTFChars(wine_path, wine);
