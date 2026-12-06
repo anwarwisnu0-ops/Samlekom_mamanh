@@ -28,6 +28,7 @@ class MainActivity : AppCompatActivity() {
             "https://github.com/anwarwisnu0-ops/Samlekom_mamanh/releases/download/v1.0-runtime%2C/rootfs.tar.xz"
         private const val PREFS_NAME = "game_runner_prefs"
         private const val KEY_SAVED_GAMES = "saved_games_paths"
+        private const val MAX_LOG_CHARS = 12000
     }
 
     private lateinit var containerManager: ContainerManager
@@ -38,10 +39,13 @@ class MainActivity : AppCompatActivity() {
     private lateinit var spResolution: Spinner
     private lateinit var spSavedGames: Spinner
     private lateinit var cbFpsHud: CheckBox
+    private lateinit var btnLaunch: Button
+    private lateinit var btnResetRuntime: Button
     private lateinit var virtualGamepad: VirtualGamepadView
 
     private val savedGamePaths = mutableListOf<String>()
     private var selectedExeFile: File? = null
+    private var isBusy = false
     private val executor = Executors.newSingleThreadExecutor()
 
     private val pickExeLauncher = registerForActivityResult(
@@ -52,10 +56,10 @@ class MainActivity : AppCompatActivity() {
             if (realFile != null && realFile.exists()) {
                 selectedExeFile = realFile
                 saveGameToHistory(realFile.absolutePath)
-                appendLog("Game dipilih: ${realFile.name}")
-                appendLog("Folder game: ${realFile.parent}")
+                appendLog("Game dipilih: ${realFile.name}\n")
+                appendLog("Folder game: ${realFile.parent}\n")
             } else {
-                appendLog("Error: Pilih file .exe melalui menu Penyimpanan Internal (bukan dari tab Terbaru/Unduhan).")
+                appendLog("Error: Pilih file .exe melalui menu Penyimpanan Internal (bukan dari tab Terbaru/Unduhan).\n")
             }
         }
     }
@@ -71,6 +75,8 @@ class MainActivity : AppCompatActivity() {
         spResolution = findViewById(R.id.spResolution)
         spSavedGames = findViewById(R.id.spSavedGames)
         cbFpsHud = findViewById(R.id.cbFpsHud)
+        btnLaunch = findViewById(R.id.btnLaunch)
+        btnResetRuntime = findViewById(R.id.btnResetRuntime)
         virtualGamepad = findViewById(R.id.virtualGamepad)
 
         containerManager = ContainerManager(this).apply { ensureDirectories() }
@@ -84,8 +90,8 @@ class MainActivity : AppCompatActivity() {
             pickExeLauncher.launch(arrayOf("application/octet-stream", "*/*"))
         }
 
-        findViewById<Button>(R.id.btnLaunch).setOnClickListener {
-            launchSelectedGame()
+        btnLaunch.setOnClickListener {
+            if (!isBusy) launchSelectedGame()
         }
 
         findViewById<Button>(R.id.btnToggleControls).setOnClickListener {
@@ -93,17 +99,28 @@ class MainActivity : AppCompatActivity() {
                 if (virtualGamepad.visibility == View.VISIBLE) View.GONE else View.VISIBLE
         }
 
-        findViewById<Button>(R.id.btnResetRuntime).setOnClickListener {
-            appendLog("Menghapus runtime lama dan mengunduh ulang...")
+        btnResetRuntime.setOnClickListener {
+            if (isBusy) return@setOnClickListener
+            setBusy(true)
+            appendLog("Menghapus runtime lama dan mengunduh ulang...\n")
             executor.execute {
                 containerManager.resetRuntime()
-                runOnUiThread { checkNativeAndRuntime() }
+                runOnUiThread {
+                    setBusy(false)
+                    checkNativeAndRuntime()
+                }
             }
         }
 
         virtualGamepad.onButtonPressed = { btn ->
-            appendLog("Input tombol virtual: $btn")
+            appendLog("Input tombol virtual: $btn\n")
         }
+    }
+
+    private fun setBusy(busy: Boolean) {
+        isBusy = busy
+        btnLaunch.isEnabled = !busy
+        btnResetRuntime.isEnabled = !busy
     }
 
     private fun setupSpinners() {
@@ -149,7 +166,7 @@ class MainActivity : AppCompatActivity() {
     private fun requestStoragePermissionIfNeeded() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             if (!Environment.isExternalStorageManager()) {
-                appendLog("Mohon aktifkan izin Akses Semua File untuk membaca folder game.")
+                appendLog("Mohon aktifkan izin Akses Semua File untuk membaca folder game.\n")
                 val intent = Intent(
                     Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
                     Uri.parse("package:$packageName")
@@ -185,6 +202,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
 
+        setBusy(true)
         tvStatus.text = "$bridgeInfo | Menyiapkan runtime..."
         executor.execute {
             val success = containerManager.downloadAndExtractRuntime(
@@ -192,7 +210,7 @@ class MainActivity : AppCompatActivity() {
                 onStatus = { status ->
                     runOnUiThread {
                         tvStatus.text = status
-                        appendLog(status)
+                        appendLog("$status\n")
                     }
                 },
                 onProgress = { percent ->
@@ -202,12 +220,13 @@ class MainActivity : AppCompatActivity() {
                 }
             )
             runOnUiThread {
+                setBusy(false)
                 if (success && containerManager.isRuntimeReady()) {
                     tvStatus.text = "$bridgeInfo | Runtime siap"
                 } else {
                     val missing = containerManager.missingComponents().joinToString(", ")
                     tvStatus.text = "$bridgeInfo | Gagal: $missing"
-                    appendLog("Komponen belum ditemukan: $missing")
+                    appendLog("Komponen belum ditemukan: $missing\n")
                 }
             }
         }
@@ -216,14 +235,15 @@ class MainActivity : AppCompatActivity() {
     private fun launchSelectedGame() {
         val exe = selectedExeFile
         if (exe == null || !exe.exists()) {
-            appendLog("Error: Pilih file .exe terlebih dahulu.")
+            appendLog("Error: Pilih file .exe terlebih dahulu.\n")
             return
         }
         if (!containerManager.isRuntimeReady()) {
-            appendLog("Error: Runtime belum siap di ${containerManager.runtimeDir.absolutePath}")
+            appendLog("Error: Runtime belum siap di ${containerManager.runtimeDir.absolutePath}\n")
             return
         }
 
+        setBusy(true)
         val loaderFile = File(applicationInfo.nativeLibraryDir, "libproot-loader.so")
         val prootTmp = File(cacheDir, "proot-tmp").apply { mkdirs() }
         val driver = spDriver.selectedItem.toString()
@@ -232,12 +252,18 @@ class MainActivity : AppCompatActivity() {
         val showFps = cbFpsHud.isChecked
         val containerExePath = "/mnt/game/${exe.name}"
 
-        appendLog("Membuka Termux:X11 & menjalankan $containerExePath ($resolution)...")
-        packageManager.getLaunchIntentForPackage("com.termux.x11")?.let {
-            startActivity(it)
-        } ?: appendLog("Info: Pasang aplikasi Termux:X11 di HP agar layar game tampil.")
+        appendLog("Membuka Termux:X11 & menjalankan $containerExePath ($resolution)...\n")
+        val x11Intent = packageManager.getLaunchIntentForPackage("com.termux.x11")
+        if (x11Intent != null) {
+            startActivity(x11Intent)
+        } else {
+            appendLog("Info: Pasang aplikasi Termux:X11 di HP agar layar game tampil.\n")
+        }
 
         executor.execute {
+            if (x11Intent != null) {
+                Thread.sleep(1500)
+            }
             val code = NativeBridge.launchWithRuntime(
                 prootPath = containerManager.prootFile.absolutePath,
                 prootLoaderPath = loaderFile.absolutePath,
@@ -253,17 +279,22 @@ class MainActivity : AppCompatActivity() {
                 resolution = resolution,
                 callback = object : NativeBridge.LogCallback {
                     override fun onNativeLog(line: String) {
-                        runOnUiThread { tvLog.append(line) }
+                        runOnUiThread { appendLog(line) }
                     }
                 }
             )
             runOnUiThread {
-                appendLog("Proses selesai dengan kode keluar: $code")
+                setBusy(false)
+                appendLog("Proses selesai dengan kode keluar: $code\n")
             }
         }
     }
 
     private fun appendLog(msg: String) {
-        tvLog.append("$msg\n")
+        tvLog.append(msg)
+        val len = tvLog.text.length
+        if (len > MAX_LOG_CHARS) {
+            tvLog.editableText?.delete(0, len - 8000)
+        }
     }
 }
