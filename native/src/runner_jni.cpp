@@ -115,11 +115,12 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             : "/opt/wine/bin/wine";
         std::string wine_cmd =
             "mkdir -p /tmp && chmod 1777 /tmp && "
-            "if [ ! -d /root/.wine/drive_c/windows ]; then "
-            "rm -rf /root/.wine && mkdir -p /root/.wine && chmod 700 /root/.wine && "
-            "/usr/local/bin/box64 " + guest_wine + " wineboot --init; fi && "
+            "if [ ! -d /root/.wine/drive_c/windows ]; then rm -rf /root/.wine; fi && "
+            "mkdir -p /root/.wine && chmod 700 /root/.wine && "
             "/usr/local/bin/box64 /opt/wine/bin/wineserver -p 5 && "
+            "if [ ! -d /root/.wine/drive_c/windows ]; then /usr/local/bin/box64 " + guest_wine + " wineboot --init; fi && "
             "/usr/local/bin/box64 " + guest_wine + " ";
+        
         
 
         if (std::string(res) != "Native") {
