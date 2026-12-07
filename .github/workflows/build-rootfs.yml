@@ -36,6 +36,9 @@ jobs:
             mesa-vulkan-drivers \
             libvulkan1 \
             libgl1 \
+            libgl1-mesa-dri \
+            libegl1 \
+            libxkbregistry0 \
             libfreetype6 \
             fontconfig \
             libx11-6 \
