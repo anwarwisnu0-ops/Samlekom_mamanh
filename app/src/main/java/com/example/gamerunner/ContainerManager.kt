@@ -1,5 +1,6 @@
 package com.example.gamerunner
 
+import android.os.Environment
 import android.content.Context
 import android.system.Os
 import org.apache.commons.compress.archivers.tar.TarArchiveEntry
@@ -52,49 +53,63 @@ class ContainerManager(private val context: Context) {
      * Unduh dan ekstrak rootfs.tar.xz dari URL ke folder runtime.
      * Wajib dipanggil dari background thread (bukan UI thread).
      */
-    fun downloadAndExtractRuntime(
+        fun downloadAndExtractRuntime(
         downloadUrl: String,
         onStatus: (String) -> Unit,
         onProgress: (Int) -> Unit
     ): Boolean {
         ensureDirectories()
-        val archiveFile = File(context.cacheDir, "rootfs_download.tar.xz")
+        val downloadDir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+        val savedArchive = File(downloadDir, "GameRunner_rootfs.tar.xz")
+        val existingManual = File(downloadDir, "rootfs.tar.xz")
+
+        val localFile = when {
+            savedArchive.exists() && savedArchive.canRead() && savedArchive.length() > 10_000_000L -> savedArchive
+            existingManual.exists() && existingManual.canRead() && existingManual.length() > 10_000_000L -> existingManual
+            else -> null
+        }
 
         return try {
-            onStatus("Mengunduh runtime...")
-            val url = URL(downloadUrl)
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                connectTimeout = 15000
-                readTimeout = 30000
-                instanceFollowRedirects = true
-            }
-            conn.connect()
+            val targetArchive = if (localFile != null) {
+                onStatus("Memakai rootfs lokal (hemat kuota)...")
+                localFile
+            } else {
+                val dest = if (downloadDir.canWrite()) savedArchive else File(context.cacheDir, "rootfs_download.tar.xz")
+                onStatus("Mengunduh runtime...")
+                val url = URL(downloadUrl)
+                val conn = (url.openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 15000
+                    readTimeout = 30000
+                    instanceFollowRedirects = true
+                }
+                conn.connect()
 
-            if (conn.responseCode !in 200..299) {
-                onStatus("Gagal mengunduh: HTTP ${conn.responseCode}")
-                return false
-            }
+                if (conn.responseCode !in 200..299) {
+                    onStatus("Gagal mengunduh: HTTP ${conn.responseCode}")
+                    return false
+                }
 
-            val totalBytes = conn.contentLengthLong
-            var downloaded = 0L
+                val totalBytes = conn.contentLengthLong
+                var downloaded = 0L
 
-            conn.inputStream.use { input ->
-                FileOutputStream(archiveFile).use { output ->
-                    val buffer = ByteArray(16 * 1024)
-                    var read: Int
-                    while (input.read(buffer).also { read = it } != -1) {
-                        output.write(buffer, 0, read)
-                        downloaded += read
-                        if (totalBytes > 0) {
-                            onProgress(((downloaded * 100) / totalBytes).toInt())
+                conn.inputStream.use { input ->
+                    FileOutputStream(dest).use { output ->
+                        val buffer = ByteArray(16 * 1024)
+                        var read: Int
+                        while (input.read(buffer).also { read = it } != -1) {
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            if (totalBytes > 0) {
+                                onProgress(((downloaded * 100) / totalBytes).toInt())
+                            }
                         }
                     }
                 }
+                dest
             }
 
             onStatus("Mengekstrak rootfs.tar.xz...")
-            extractTarXz(archiveFile, rootfsDir)
-            archiveFile.delete()
+            extractTarXz(targetArchive, rootfsDir)
 
             onStatus("Ekstraksi selesai.")
             true
@@ -103,6 +118,8 @@ class ContainerManager(private val context: Context) {
             false
         }
     }
+
+    
 
     private fun extractTarXz(archiveFile: File, destDir: File) {
         val canonicalDest = destDir.canonicalPath
