@@ -23,6 +23,12 @@ jobs:
             curl \
             jq \
             xz-utils
+
+      - name: Create Debian Bookworm ARM64 rootfs
+        run: |
+          sudo debootstrap --arch=arm64 --variant=minbase bookworm ./rootfs http://deb.debian.org/debian
+          sudo chown -R $USER:$USER ./rootfs
+
       - name: Install Vulkan, OpenGL, X11 & Font libs in rootfs
         run: |
           sudo chroot ./rootfs apt-get update
@@ -46,7 +52,6 @@ jobs:
             ca-certificates
           sudo chroot ./rootfs apt-get clean
           sudo chown -R $USER:$USER ./rootfs
-          
 
       - name: Build Box64 inside rootfs (matching GLIBC)
         run: |
