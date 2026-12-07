@@ -84,6 +84,7 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         setenv("PROOT_TMP_DIR", tmp_dir, 1);
         setenv("DISPLAY", "127.0.0.1:0", 1);
         setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
+        setenv("LIBGL_DRIVERS_PATH", "/usr/lib/aarch64-linux-gnu/dri", 1);
         setenv("HOME", "/root", 1);
         setenv("TMPDIR", "/tmp", 1);
         setenv("WINEPREFIX", "/root/.wine", 1);
@@ -112,12 +113,14 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         std::string guest_wine = (std::string(wine).find("wine64") != std::string::npos)
             ? "/opt/wine/bin/wine64"
             : "/opt/wine/bin/wine";
-
-         std::string wine_cmd =
-            "if [ ! -d /root/.wine/drive_c/windows ]; then rm -rf /root/.wine; fi && "
-            "mkdir -p /root/.wine /tmp && chmod 700 /root/.wine && chmod 1777 /tmp && "
+        std::string wine_cmd =
+            "mkdir -p /tmp && chmod 1777 /tmp && "
+            "if [ ! -d /root/.wine/drive_c/windows ]; then "
+            "rm -rf /root/.wine && mkdir -p /root/.wine && chmod 700 /root/.wine && "
+            "/usr/local/bin/box64 " + guest_wine + " wineboot --init; fi && "
             "/usr/local/bin/box64 /opt/wine/bin/wineserver -p 5 && "
             "/usr/local/bin/box64 " + guest_wine + " ";
+        
 
         if (std::string(res) != "Native") {
             wine_cmd += "explorer /desktop=GameRunner," + std::string(res) + " ";
