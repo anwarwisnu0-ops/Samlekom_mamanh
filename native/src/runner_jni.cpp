@@ -93,7 +93,8 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         setenv("BOX64_DYNAREC_FASTNAN", "1", 1);
         setenv("BOX64_DYNAREC_FASTROUND", "1", 1);
         setenv("WINEESYNC", "1", 1);
-        setenv("WINEDEBUG", "-all", 1);
+        setenv("WINEDEBUG", "err+all", 1);
+
 
         if (std::string(dx) == "DXVK") {
             setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=n,b", 1);
