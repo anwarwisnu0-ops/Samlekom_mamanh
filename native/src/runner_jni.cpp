@@ -82,7 +82,7 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
 
         setenv("PROOT_LOADER", loader, 1);
         setenv("PROOT_TMP_DIR", tmp_dir, 1);
-        setenv("DISPLAY", ":0", 1);
+        setenv("DISPLAY", "127.0.0.1:0", 1);
         setenv("HOME", "/root", 1);
         setenv("TMPDIR", "/tmp", 1);
         setenv("WINEPREFIX", "/root/.wine", 1);
