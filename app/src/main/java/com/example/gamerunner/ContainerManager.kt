@@ -138,6 +138,19 @@ class ContainerManager(private val context: Context) {
 
                             when {
                                 entry.isDirectory -> outFile.mkdirs()
+                                                                entry.isLink -> {
+                                    outFile.parentFile?.mkdirs()
+                                    outFile.delete()
+                                    val target = File(destDir, entry.linkName)
+                                    if (target.exists()) {
+                                        try {
+                                            Os.link(target.absolutePath, outFile.absolutePath)
+                                        } catch (_: Exception) {
+                                            target.copyTo(outFile, overwrite = true)
+                                        }
+                                    }
+                                }
+
                                 entry.isSymbolicLink -> {
                                     outFile.parentFile?.mkdirs()
                                     outFile.delete()
