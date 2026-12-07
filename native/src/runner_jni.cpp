@@ -89,7 +89,7 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         setenv("TMPDIR", "/tmp", 1);
         setenv("WINEPREFIX", "/root/.wine", 1);
         setenv("WINESERVER", "/opt/wine/bin/wineserver", 1);
-        setenv("WINEDLLPATH", "/opt/wine/lib/wine", 1);
+        setenv("WINEDLLPATH", "/opt/wine/lib/wine/x86_64-windows:/opt/wine/lib/wine/i386-windows", 1);
         setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/wine/bin", 1);
         setenv("BOX64_DYNAREC", "1", 1);
         setenv("BOX64_DYNAREC_BIGBLOCK", "2", 1);
@@ -100,8 +100,10 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
 
 
         if (std::string(dx) == "DXVK") {
-            setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=n,b", 1);
-        }
+            setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=n,b;mscoree,mshtml=", 1);
+        } else {
+            setenv("WINEDLLOVERRIDES", "mscoree,mshtml=", 1);
+                }
         if (show_fps == JNI_TRUE) {
             setenv("DXVK_HUD", "fps,devinfo", 1);
         }
@@ -116,11 +118,12 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             : "/opt/wine/bin/wine";
         std::string wine_cmd =
             "mkdir -p /tmp && chmod 1777 /tmp && "
-            "if [ ! -f /root/.wine/system.reg ]; then rm -rf /root/.wine; fi && "
+            "if [ ! -f /root/.wine/drive_c/windows/syswow64/user32.dll ]; then rm -rf /root/.wine; fi && "
             "mkdir -p /root/.wine && chmod 700 /root/.wine && "
             "/usr/local/bin/box64 /opt/wine/bin/wineserver -p 5 && "
-            "if [ ! -f /root/.wine/system.reg ]; then /usr/local/bin/box64 " + guest_wine + " wineboot --init; fi && "
+            "if [ ! -f /root/.wine/drive_c/windows/syswow64/user32.dll ]; then /usr/local/bin/box64 " + guest_wine + " wineboot --init; fi && "
             "/usr/local/bin/box64 " + guest_wine + " ";
+        
 
         
         
