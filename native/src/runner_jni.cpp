@@ -111,11 +111,12 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             ? "/opt/wine/bin/wine64"
             : "/opt/wine/bin/wine";
 
-                std::string wine_cmd =
+        std::string wine_cmd =
             "mkdir -p /root/.wine /tmp && chmod 700 /root/.wine && chmod 1777 /tmp && "
             "/usr/local/bin/box64 /opt/wine/bin/wineserver -p 5 && "
             "/usr/local/bin/box64 " + guest_wine + " ";
-
+        if (std::string(res) != "Native") {
+            wine_cmd += "explorer /desktop=GameRunner," + std::string(res) + " ";
         }
         wine_cmd += "\"" + std::string(exe) + "\"";
 
