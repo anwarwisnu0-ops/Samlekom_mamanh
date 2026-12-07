@@ -140,10 +140,11 @@ class ContainerManager(private val context: Context) {
                                 entry.isDirectory -> outFile.mkdirs()
                                 entry.isSymbolicLink -> {
                                     outFile.parentFile?.mkdirs()
-                                    if (outFile.exists()) outFile.delete()
+                                    outFile.delete()
                                     Os.symlink(entry.linkName, outFile.absolutePath)
                                 }
                                 else -> {
+                                    outFile.delete()
                                     outFile.parentFile?.mkdirs()
                                     FileOutputStream(outFile).use { fos ->
                                         var len: Int
