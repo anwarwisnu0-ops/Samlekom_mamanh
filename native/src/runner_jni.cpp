@@ -89,7 +89,7 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         setenv("TMPDIR", "/tmp", 1);
         setenv("WINEPREFIX", "/root/.wine", 1);
         setenv("WINESERVER", "/opt/wine/bin/wineserver", 1);
-        setenv("WINEDLLPATH", "/opt/wine/lib/wine/x86_64-windows:/opt/wine/lib/wine/i386-windows", 1);
+        setenv("WINEDLLPATH", "/opt/wine/lib/wine", 1);
         setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/wine/bin", 1);
         setenv("BOX64_DYNAREC", "1", 1);
         setenv("BOX64_DYNAREC_BIGBLOCK", "2", 1);
