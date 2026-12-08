@@ -92,6 +92,8 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         setenv("WINEDLLPATH", "/opt/wine/lib/wine", 1);
         setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/wine/bin", 1);
         setenv("BOX64_DYNAREC", "1", 1);
+        setenv("BOX64_LOG", "0", 1);
+        setenv("BOX64_NOBANNER", "1", 1);
         setenv("BOX64_DYNAREC_BIGBLOCK", "2", 1);
         setenv("BOX64_DYNAREC_FASTNAN", "1", 1);
         setenv("BOX64_DYNAREC_FASTROUND", "1", 1);
@@ -131,6 +133,8 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         if (std::string(res) != "Native") {
             wine_cmd += "explorer /desktop=GameRunner," + std::string(res) + " ";
         }
+           wine_cmd += "\"" + std::string(exe) + "\" -force-glcore";
+        
         wine_cmd += "\"" + std::string(exe) + "\"";
 
         std::vector<char*> args = {
