@@ -134,8 +134,6 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             wine_cmd += "explorer /desktop=GameRunner," + std::string(res) + " ";
         }
            wine_cmd += "\"" + std::string(exe) + "\" -force-glcore";
-        
-        wine_cmd += "\"" + std::string(exe) + "\"";
 
         std::vector<char*> args = {
             const_cast<char*>(proot),
