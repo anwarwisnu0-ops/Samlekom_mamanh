@@ -80,37 +80,60 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             close(pipefd[1]);
         }
 
+        bool is_turnip = (std::string(drv).find("Turnip") != std::string::npos);
+        bool is_dxvk = (std::string(dx) == "DXVK");
+
         setenv("PROOT_LOADER", loader, 1);
         setenv("PROOT_TMP_DIR", tmp_dir, 1);
         setenv("DISPLAY", "127.0.0.1:0", 1);
-        setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
-        setenv("LIBGL_DRIVERS_PATH", "/usr/lib/aarch64-linux-gnu/dri", 1);
         setenv("HOME", "/root", 1);
         setenv("TMPDIR", "/tmp", 1);
         setenv("WINEPREFIX", "/root/.wine", 1);
         setenv("WINESERVER", "/opt/wine/bin/wineserver", 1);
         setenv("WINEDLLPATH", "/opt/wine/lib/wine", 1);
         setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/wine/bin", 1);
+
+        // Hemat RAM & cegah lonjakan thread CPU software renderer (llvmpipe)
+        if (!is_turnip) {
+            setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
+            setenv("LIBGL_DRIVERS_PATH", "/usr/lib/aarch64-linux-gnu/dri", 1);
+            setenv("LP_NUM_THREADS", "2", 1);
+            setenv("MESA_NO_ERROR", "1", 1);
+            setenv("MESA_GLSL_CACHE_MAX_SIZE", "32M", 1);
+        } else {
+            unsetenv("LIBGL_ALWAYS_SOFTWARE");
+            setenv("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json", 1);
+        }
+
+        // Optimasi Box64/Box32 ringan di RAM
         setenv("BOX64_DYNAREC", "1", 1);
         setenv("BOX64_LOG", "0", 1);
         setenv("BOX64_NOBANNER", "1", 1);
-        setenv("BOX64_DYNAREC_BIGBLOCK", "2", 1);
+        setenv("BOX64_DYNAREC_BIGBLOCK", "1", 1);
+        setenv("BOX64_DYNAREC_STRONGMEM", "0", 1);
         setenv("BOX64_DYNAREC_FASTNAN", "1", 1);
         setenv("BOX64_DYNAREC_FASTROUND", "1", 1);
+        setenv("BOX64_DYNAREC_WAIT", "1", 1);
+        setenv("BOX64_MMAP32", "1", 1);
+
+        // Ringankan Wine & matikan debug log spam
         setenv("WINEESYNC", "1", 1);
-        setenv("WINEDEBUG", "err+all", 1);
+        setenv("WINEDEBUG", "-all", 1);
+        setenv("STAGING_SHARED_MEMORY", "0", 1);
+        setenv("WINE_LARGE_ADDRESS_AWARE", "1", 1);
 
-
-        if (std::string(dx) == "DXVK") {
+        if (is_dxvk) {
             setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=n,b;mscoree,mshtml=", 1);
         } else {
             setenv("WINEDLLOVERRIDES", "mscoree,mshtml=", 1);
-                }
-        if (show_fps == JNI_TRUE) {
-            setenv("DXVK_HUD", "fps,devinfo", 1);
         }
-        if (std::string(drv).find("Turnip") != std::string::npos) {
-            setenv("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json", 1);
+
+        if (show_fps == JNI_TRUE) {
+            if (is_dxvk) {
+                setenv("DXVK_HUD", "fps,devinfo", 1);
+            } else {
+                setenv("GALLIUM_HUD", "fps", 1);
+            }
         }
 
         std::string bind_game = std::string(cwd) + ":/mnt/game";
@@ -118,22 +141,26 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         std::string guest_wine = (std::string(wine).find("wine64") != std::string::npos)
             ? "/opt/wine/bin/wine64"
             : "/opt/wine/bin/wine";
+
+        // Bersihkan socket wineserver bekas crash & cek keutuhan .wine sebelum init
         std::string wine_cmd =
             "mkdir -p /tmp && chmod 1777 /tmp && "
-            "if [ ! -f /root/.wine/drive_c/windows/syswow64/user32.dll ]; then rm -rf /root/.wine; fi && "
+            "rm -rf /tmp/.wine-* && "
+            "if [ ! -f /root/.wine/system.reg ] || "
+            "[ ! -f /root/.wine/drive_c/windows/system32/kernel32.dll ] || "
+            "[ ! -f /root/.wine/drive_c/windows/syswow64/kernel32.dll ] || "
+            "[ ! -f /root/.wine/drive_c/windows/syswow64/user32.dll ]; then "
+            "rm -rf /root/.wine; fi && "
             "mkdir -p /root/.wine && chmod 700 /root/.wine && "
             "/usr/local/bin/box64 /opt/wine/bin/wineserver -p 5 && "
-            "if [ ! -f /root/.wine/drive_c/windows/syswow64/user32.dll ]; then /usr/local/bin/box64 " + guest_wine + " wineboot --init; fi && "
+            "if [ ! -f /root/.wine/system.reg ]; then "
+            "/usr/local/bin/box64 " + guest_wine + " wineboot --init; fi && "
             "/usr/local/bin/box64 " + guest_wine + " ";
-        
-
-        
-        
 
         if (std::string(res) != "Native") {
             wine_cmd += "explorer /desktop=GameRunner," + std::string(res) + " ";
         }
-           wine_cmd += "\"" + std::string(exe) + "\" -force-glcore";
+        wine_cmd += "\"" + std::string(exe) + "\" -force-glcore -nolog";
 
         std::vector<char*> args = {
             const_cast<char*>(proot),
@@ -177,8 +204,12 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         }
 
         int status = 0;
-        if (waitpid(pid, &status, 0) > 0 && WIFEXITED(status)) {
-            exit_code = WEXITSTATUS(status);
+        if (waitpid(pid, &status, 0) > 0) {
+            if (WIFEXITED(status)) {
+                exit_code = WEXITSTATUS(status);
+            } else if (WIFSIGNALED(status)) {
+                exit_code = 128 + WTERMSIG(status);
+            }
         }
     } else {
         LOGE("Gagal melakukan fork() proses native");
