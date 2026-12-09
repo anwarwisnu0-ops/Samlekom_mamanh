@@ -56,6 +56,8 @@ jobs:
             libxcb-dri3-0 \
             libxcb-present0 \
             libxcb-sync1 \
+            libxcb-randr0 \
+            libxcb-xfixes0 \
             libxshmfence1 \
             libasound2 \
             libpulse0 \
@@ -73,6 +75,7 @@ jobs:
             libdrm-dev libx11-dev libxext-dev libx11-xcb-dev \
             libxcb-glx0-dev libxcb-shm0-dev libxcb-dri3-dev libxcb-present-dev \
             libxcb-sync-dev libxshmfence-dev libxxf86vm-dev libxrandr-dev \
+            libxfixes-dev libxcb-randr0-dev libxcb-xfixes0-dev \
             zlib1g-dev libzstd-dev libexpat1-dev
 
           sudo git clone --depth=1 https://github.com/ptitSeb/box64.git ./rootfs/tmp/box64
@@ -81,7 +84,7 @@ jobs:
 
           sudo chroot ./rootfs bash -c "pip3 install --break-system-packages 'meson>=1.3.0'"
           sudo git clone --depth=1 --branch mesa-24.2.8 https://gitlab.freedesktop.org/mesa/mesa.git ./rootfs/tmp/mesa
-          sudo chroot ./rootfs bash -c "export PATH=/usr/local/bin:\$PATH && meson setup /tmp/mesa/build /tmp/mesa --prefix=/usr/local/turnip -Dbuildtype=release -Dplatforms=x11 -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl -Dgallium-drivers= -Dglx=disabled -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dllvm=disabled -Dshared-llvm=disabled -Dvalgrind=disabled -Dlibunwind=disabled && ninja -C /tmp/mesa/build -j$(nproc) && ninja -C /tmp/mesa/build install"
+          sudo chroot ./rootfs bash -c "export PATH=/usr/local/bin:\$PATH && meson setup /tmp/mesa/build /tmp/mesa --prefix=/usr/local/turnip -Dbuildtype=release -Dplatforms=x11 -Ddri3=enabled -Dvulkan-drivers=freedreno -Dfreedreno-kmds=kgsl -Dgallium-drivers= -Dglx=disabled -Degl=disabled -Dgles1=disabled -Dgles2=disabled -Dllvm=disabled -Dshared-llvm=disabled -Dvalgrind=disabled -Dlibunwind=disabled && ninja -C /tmp/mesa/build -j$(nproc) && ninja -C /tmp/mesa/build install"
           sudo chroot ./rootfs bash -c "if [ ! -f /usr/local/turnip/share/vulkan/icd.d/freedreno_icd.aarch64.json ]; then cp /usr/local/turnip/share/vulkan/icd.d/freedreno_icd*.json /usr/local/turnip/share/vulkan/icd.d/freedreno_icd.aarch64.json; fi"
           sudo rm -rf ./rootfs/tmp/mesa ./rootfs/root/.cache/pip
 
@@ -91,6 +94,7 @@ jobs:
             libdrm-dev libx11-dev libxext-dev libx11-xcb-dev \
             libxcb-glx0-dev libxcb-shm0-dev libxcb-dri3-dev libxcb-present-dev \
             libxcb-sync-dev libxshmfence-dev libxxf86vm-dev libxrandr-dev \
+            libxfixes-dev libxcb-randr0-dev libxcb-xfixes0-dev \
             zlib1g-dev libzstd-dev libexpat1-dev
           sudo chroot ./rootfs apt-get autoremove -y
           sudo chroot ./rootfs apt-get clean
@@ -136,4 +140,3 @@ jobs:
         with:
           tag_name: v1.0-runtime,
           files: rootfs.tar.xz
-          
