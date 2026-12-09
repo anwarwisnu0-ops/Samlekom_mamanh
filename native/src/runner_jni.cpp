@@ -129,11 +129,13 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         }
 
         if (show_fps == JNI_TRUE) {
-            if (is_dxvk) {
-                setenv("DXVK_HUD", "fps,devinfo", 1);
-            } else {
-                setenv("GALLIUM_HUD", "fps", 1);
-            }
+                    if (is_dxvk) {
+            setenv("WINEDLLPATH", "/opt/dxvk:/opt/wine/lib/wine", 1);
+            setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=n,b;mscoree,mshtml=", 1);
+        } else {
+            setenv("WINEDLLPATH", "/opt/wine/lib/wine", 1);
+            setenv("WINEDLLOVERRIDES", "mscoree,mshtml=", 1);
+                    }
         }
 
         std::string bind_game = std::string(cwd) + ":/mnt/game";
