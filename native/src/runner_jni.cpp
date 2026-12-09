@@ -90,10 +90,9 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         setenv("TMPDIR", "/tmp", 1);
         setenv("WINEPREFIX", "/root/.wine", 1);
         setenv("WINESERVER", "/opt/wine/bin/wineserver", 1);
-        setenv("WINEDLLPATH", "/opt/wine/lib/wine", 1);
         setenv("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/opt/wine/bin", 1);
 
-        // Hemat RAM & cegah lonjakan thread CPU software renderer (llvmpipe)
+        // Konfigurasi Driver GPU: Turnip KGSL + Zink (Adreno) vs llvmpipe hemat RAM
         if (!is_turnip) {
             setenv("LIBGL_ALWAYS_SOFTWARE", "1", 1);
             setenv("LIBGL_DRIVERS_PATH", "/usr/lib/aarch64-linux-gnu/dri", 1);
@@ -102,14 +101,19 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             setenv("MESA_GLSL_CACHE_MAX_SIZE", "32M", 1);
         } else {
             unsetenv("LIBGL_ALWAYS_SOFTWARE");
-            setenv("VK_ICD_FILENAMES", "/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json", 1);
+            setenv("LIBGL_DRIVERS_PATH", "/usr/lib/aarch64-linux-gnu/dri", 1);
+            setenv("VK_ICD_FILENAMES", "/usr/local/turnip/share/vulkan/icd.d/freedreno_icd.aarch64.json", 1);
+            setenv("MESA_LOADER_DRIVER_OVERRIDE", "zink", 1);
+            setenv("TU_DEBUG", "noconform", 1);
+            setenv("MESA_VK_WSI_PRESENT_MODE", "immediate", 1);
         }
 
-        // Optimasi Box64/Box32 ringan di RAM
+        // Optimasi Box64/Box32: Call/Ret cepat + BigBlock dinamis sesuai mode GPU
         setenv("BOX64_DYNAREC", "1", 1);
         setenv("BOX64_LOG", "0", 1);
         setenv("BOX64_NOBANNER", "1", 1);
-        setenv("BOX64_DYNAREC_BIGBLOCK", "1", 1);
+        setenv("BOX64_DYNAREC_BIGBLOCK", is_turnip ? "2" : "1", 1);
+        setenv("BOX64_DYNAREC_CALLRET", "1", 1);
         setenv("BOX64_DYNAREC_STRONGMEM", "0", 1);
         setenv("BOX64_DYNAREC_FASTNAN", "1", 1);
         setenv("BOX64_DYNAREC_FASTROUND", "1", 1);
@@ -122,20 +126,23 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         setenv("STAGING_SHARED_MEMORY", "0", 1);
         setenv("WINE_LARGE_ADDRESS_AWARE", "1", 1);
 
+        // Pisahkan jalur DLL DXVK vs WineD3D + aktifkan shader cache DXVK
         if (is_dxvk) {
+            setenv("WINEDLLPATH", "/opt/dxvk:/opt/wine/lib/wine", 1);
             setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=n,b;mscoree,mshtml=", 1);
+            setenv("DXVK_STATE_CACHE", "1", 1);
+            setenv("DXVK_STATE_CACHE_PATH", "/root/.cache/dxvk", 1);
         } else {
+            setenv("WINEDLLPATH", "/opt/wine/lib/wine", 1);
             setenv("WINEDLLOVERRIDES", "mscoree,mshtml=", 1);
         }
 
         if (show_fps == JNI_TRUE) {
-                    if (is_dxvk) {
-            setenv("WINEDLLPATH", "/opt/dxvk:/opt/wine/lib/wine", 1);
-            setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=n,b;mscoree,mshtml=", 1);
-        } else {
-            setenv("WINEDLLPATH", "/opt/wine/lib/wine", 1);
-            setenv("WINEDLLOVERRIDES", "mscoree,mshtml=", 1);
-                    }
+            if (is_dxvk) {
+                setenv("DXVK_HUD", "fps,devinfo", 1);
+            } else {
+                setenv("GALLIUM_HUD", "fps", 1);
+            }
         }
 
         std::string bind_game = std::string(cwd) + ":/mnt/game";
@@ -146,7 +153,7 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
 
         // Bersihkan socket wineserver bekas crash & cek keutuhan .wine sebelum init
         std::string wine_cmd =
-            "mkdir -p /tmp && chmod 1777 /tmp && "
+            "mkdir -p /tmp /root/.cache/dxvk && chmod 1777 /tmp && "
             "rm -rf /tmp/.wine-* && "
             "if [ ! -f /root/.wine/system.reg ] || "
             "[ ! -f /root/.wine/drive_c/windows/system32/kernel32.dll ] || "
@@ -162,12 +169,12 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         if (std::string(res) != "Native") {
             wine_cmd += "explorer /desktop=GameRunner," + std::string(res) + " ";
         }
-                if (is_dxvk) {
+        if (is_dxvk) {
             wine_cmd += "\"" + std::string(exe) + "\" -force-d3d11 -nolog";
         } else {
             wine_cmd += "\"" + std::string(exe) + "\" -force-glcore -nolog";
-                }
-        
+        }
+
         std::vector<char*> args = {
             const_cast<char*>(proot),
             const_cast<char*>("--kill-on-exit"),
