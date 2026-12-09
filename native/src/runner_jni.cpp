@@ -108,13 +108,13 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             setenv("MESA_VK_WSI_PRESENT_MODE", "immediate", 1);
         }
 
-        // Optimasi Box64/Box32: Call/Ret cepat + BigBlock dinamis sesuai mode GPU
+        // Optimasi Box64/Box32 stabil untuk Unity multi-thread
         setenv("BOX64_DYNAREC", "1", 1);
         setenv("BOX64_LOG", "0", 1);
         setenv("BOX64_NOBANNER", "1", 1);
-        setenv("BOX64_DYNAREC_BIGBLOCK", is_turnip ? "2" : "1", 1);
-        setenv("BOX64_DYNAREC_CALLRET", "1", 1);
-        setenv("BOX64_DYNAREC_STRONGMEM", "0", 1);
+        setenv("BOX64_DYNAREC_BIGBLOCK", "1", 1);
+        setenv("BOX64_DYNAREC_CALLRET", "0", 1);
+        setenv("BOX64_DYNAREC_STRONGMEM", "1", 1);
         setenv("BOX64_DYNAREC_FASTNAN", "1", 1);
         setenv("BOX64_DYNAREC_FASTROUND", "1", 1);
         setenv("BOX64_DYNAREC_WAIT", "1", 1);
@@ -131,6 +131,7 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=n;mscoree,mshtml=", 1);
             setenv("DXVK_STATE_CACHE", "1", 1);
             setenv("DXVK_STATE_CACHE_PATH", "/root/.cache/dxvk", 1);
+            setenv("DXVK_LOG_LEVEL", "info", 1);
         } else {
             setenv("WINEDLLPATH", "/opt/wine/lib/wine", 1);
             setenv("WINEDLLOVERRIDES", "d3d11,d3d10core,d3d9,dxgi=b;mscoree,mshtml=", 1);
