@@ -19,6 +19,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
 import java.io.File
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.util.concurrent.Executors
 
 class MainActivity : AppCompatActivity() {
@@ -28,6 +30,10 @@ class MainActivity : AppCompatActivity() {
             "https://github.com/anwarwisnu0-ops/Samlekom_mamanh/releases/download/v1.0-runtime%2C/rootfs.tar.xz"
         private const val PREFS_NAME = "game_runner_prefs"
         private const val KEY_SAVED_GAMES = "saved_games_paths"
+        private const val KEY_DRIVER_POS = "driver_pos"
+        private const val KEY_WRAPPER_POS = "wrapper_pos"
+        private const val KEY_RES_POS = "res_pos"
+        private const val KEY_SHOW_FPS = "show_fps"
         private const val MAX_LOG_CHARS = 12000
     }
 
@@ -112,6 +118,23 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        btnResetRuntime.setOnLongClickListener {
+            if (isBusy) return@setOnLongClickListener true
+            setBusy(true)
+            appendLog("Membersihkan prefix .wine saja (hemat kuota)...\n")
+            executor.execute {
+                val winePrefix = File(containerManager.rootfsDir, "root/.wine")
+                if (winePrefix.exists()) {
+                    winePrefix.deleteRecursively()
+                }
+                runOnUiThread {
+                    setBusy(false)
+                    appendLog("Prefix .wine berhasil dibersihkan. Siap dibuat ulang saat launch.\n")
+                }
+            }
+            true
+        }
+
         virtualGamepad.onButtonPressed = { btn ->
             appendLog("Input tombol virtual: $btn\n")
         }
@@ -124,15 +147,39 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupSpinners() {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val drivers = listOf("Turnip (Snapdragon)", "Vortek (Universal)", "VirGL")
         val wrappers = listOf("DXVK", "WineD3D", "VKD3D")
         val resolutions = listOf("1280x720", "800x600", "1920x1080", "Native")
+
         spDriver.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, drivers)
         spDxWrapper.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, wrappers)
         spResolution.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, resolutions)
+
+        spDriver.setSelection(prefs.getInt(KEY_DRIVER_POS, 0).coerceIn(0, drivers.lastIndex))
+        spDxWrapper.setSelection(prefs.getInt(KEY_WRAPPER_POS, 0).coerceIn(0, wrappers.lastIndex))
+        spResolution.setSelection(prefs.getInt(KEY_RES_POS, 0).coerceIn(0, resolutions.lastIndex))
+        cbFpsHud.isChecked = prefs.getBoolean(KEY_SHOW_FPS, false)
+
+        val saveSelection = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                prefs.edit()
+                    .putInt(KEY_DRIVER_POS, spDriver.selectedItemPosition)
+                    .putInt(KEY_WRAPPER_POS, spDxWrapper.selectedItemPosition)
+                    .putInt(KEY_RES_POS, spResolution.selectedItemPosition)
+                    .apply()
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        spDriver.onItemSelectedListener = saveSelection
+        spDxWrapper.onItemSelectedListener = saveSelection
+        spResolution.onItemSelectedListener = saveSelection
+        cbFpsHud.setOnCheckedChangeListener { _, isChecked ->
+            prefs.edit().putBoolean(KEY_SHOW_FPS, isChecked).apply()
+        }
     }
 
-    private fun loadSavedGames() {
+    private fun loadSavedGames(selectPath: String? = null) {
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
         val rawSet = prefs.getStringSet(KEY_SAVED_GAMES, emptySet()) ?: emptySet()
         savedGamePaths.clear()
@@ -153,6 +200,11 @@ class MainActivity : AppCompatActivity() {
             }
             override fun onNothingSelected(parent: AdapterView<*>?) {}
         }
+
+        if (selectPath != null) {
+            val idx = savedGamePaths.indexOf(selectPath)
+            if (idx >= 0) spSavedGames.setSelection(idx)
+        }
     }
 
     private fun saveGameToHistory(path: String) {
@@ -160,7 +212,7 @@ class MainActivity : AppCompatActivity() {
         val updated = (prefs.getStringSet(KEY_SAVED_GAMES, emptySet()) ?: emptySet()).toMutableSet()
         updated.add(path)
         prefs.edit().putStringSet(KEY_SAVED_GAMES, updated).apply()
-        loadSavedGames()
+        loadSavedGames(selectPath = path)
     }
 
     private fun requestStoragePermissionIfNeeded() {
@@ -232,6 +284,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun isX11ServerReady(): Boolean {
+        return try {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress("127.0.0.1", 6000), 600)
+                true
+            }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun launchSelectedGame() {
         val exe = selectedExeFile
         if (exe == null || !exe.exists()) {
@@ -252,7 +315,7 @@ class MainActivity : AppCompatActivity() {
         val showFps = cbFpsHud.isChecked
         val containerExePath = "/mnt/game/${exe.name}"
 
-        appendLog("Membuka Termux:X11 & menjalankan $containerExePath ($resolution)...\n")
+        appendLog("Membuka Termux:X11 & menjalankan $containerExePath ($driver / $wrapper / $resolution)...\n")
         val x11Intent = packageManager.getLaunchIntentForPackage("com.termux.x11")
         if (x11Intent != null) {
             startActivity(x11Intent)
@@ -264,6 +327,15 @@ class MainActivity : AppCompatActivity() {
             if (x11Intent != null) {
                 Thread.sleep(1500)
             }
+            if (!isX11ServerReady()) {
+                runOnUiThread {
+                    setBusy(false)
+                    appendLog("Error: Server Termux:X11 (:0) belum aktif di 127.0.0.1:6000.\n")
+                    appendLog("Buka Termux lalu jalankan: termux-x11 :0 -listen tcp &\n")
+                }
+                return@execute
+            }
+
             val code = NativeBridge.launchWithRuntime(
                 prootPath = containerManager.prootFile.absolutePath,
                 prootLoaderPath = loaderFile.absolutePath,
@@ -294,7 +366,12 @@ class MainActivity : AppCompatActivity() {
         tvLog.append(msg)
         val len = tvLog.text.length
         if (len > MAX_LOG_CHARS) {
-            tvLog.editableText?.delete(0, len - 8000)
+            val editable = tvLog.editableText
+            if (editable != null) {
+                editable.delete(0, len - 8000)
+            } else {
+                tvLog.text = tvLog.text.toString().takeLast(8000)
+            }
         }
     }
 }
