@@ -56,27 +56,33 @@ jobs:
           sudo chroot ./rootfs apt-get clean
           sudo chown -R $USER:$USER ./rootfs
 
-      - name: Build Box64 inside rootfs (matching GLIBC)
+       - name: Download Wine (x86_64) into rootfs
         run: |
-          sudo chroot ./rootfs env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            build-essential cmake git
-          sudo git clone --depth=1 https://github.com/ptitSeb/box64.git ./rootfs/tmp/box64
-          sudo chroot ./rootfs bash -c "mkdir -p /tmp/box64/build && cd /tmp/box64/build && cmake .. -DARM_DYNAREC=ON -DCMAKE_BUILD_TYPE=RelWithDebInfo && make -j$(nproc) && make install"
-          sudo rm -rf ./rootfs/tmp/box64
-          sudo chroot ./rootfs env DEBIAN_FRONTEND=noninteractive apt-get purge -y build-essential cmake git
-          sudo chroot ./rootfs apt-get autoremove -y
-          sudo chroot ./rootfs apt-get clean
-          sudo chown -R $USER:$USER ./rootfs
-
-      - name: Download Wine (x86_64) into rootfs
-        run: |
-          WINE_URL=$(curl -s https://api.github.com/repos/Kron4ek/Wine-Builds/releases/latest \
+          WINE_URL=$(curl -fsSL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "User-Agent: GitHubActions" \
+            https://api.github.com/repos/Kron4ek/Wine-Builds/releases/latest \
             | jq -r '.assets[] | select(.name | test("amd64\\.tar\\.xz$")) | .browser_download_url' \
             | head -n 1)
           echo "Downloading: $WINE_URL"
+          test -n "$WINE_URL"
           curl -fL "$WINE_URL" -o wine.tar.xz
           mkdir -p ./rootfs/opt/wine
           tar -xf wine.tar.xz -C ./rootfs/opt/wine --strip-components=1
+
+      - name: Download DXVK into rootfs
+        run: |
+          DXVK_URL=$(curl -fsSL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" -H "User-Agent: GitHubActions" \
+            https://api.github.com/repos/doitsujin/dxvk/releases/latest \
+            | jq -r '.assets[] | select(.name | test("^dxvk-[0-9.]+\\.tar\\.gz$")) | .browser_download_url' \
+            | head -n 1)
+          echo "Downloading DXVK: $DXVK_URL"
+          test -n "$DXVK_URL"
+          curl -fL "$DXVK_URL" -o dxvk.tar.gz
+          mkdir -p /tmp/dxvk
+          tar -xf dxvk.tar.gz -C /tmp/dxvk --strip-components=1
+          mkdir -p ./rootfs/opt/dxvk/x86_64-windows ./rootfs/opt/dxvk/i386-windows
+          cp -f /tmp/dxvk/x64/*.dll ./rootfs/opt/dxvk/x86_64-windows/
+          cp -f /tmp/dxvk/x32/*.dll ./rootfs/opt/dxvk/i386-windows/
+          
 
       - name: Download DXVK into rootfs
         run: |
