@@ -53,11 +53,13 @@ jobs:
             libxfixes3 \
             libxxf86vm1 \
             libxcomposite1 \
+            libxcb-dri2-0 \
             libxcb-dri3-0 \
             libxcb-present0 \
             libxcb-sync1 \
             libxcb-randr0 \
             libxcb-xfixes0 \
+            libxcb-keysyms1 \
             libxshmfence1 \
             libasound2 \
             libpulse0 \
@@ -73,9 +75,9 @@ jobs:
             build-essential cmake git meson ninja-build pkg-config \
             python3-pip python3-mako python3-yaml python3-packaging flex bison \
             libdrm-dev libx11-dev libxext-dev libx11-xcb-dev \
-            libxcb-glx0-dev libxcb-shm0-dev libxcb-dri3-dev libxcb-present-dev \
+            libxcb-glx0-dev libxcb-shm0-dev libxcb-dri2-0-dev libxcb-dri3-dev libxcb-present-dev \
             libxcb-sync-dev libxshmfence-dev libxxf86vm-dev libxrandr-dev \
-            libxfixes-dev libxcb-randr0-dev libxcb-xfixes0-dev \
+            libxfixes-dev libxcb-randr0-dev libxcb-xfixes0-dev libxcb-keysyms1-dev \
             zlib1g-dev libzstd-dev libexpat1-dev
 
           sudo git clone --depth=1 https://github.com/ptitSeb/box64.git ./rootfs/tmp/box64
@@ -92,9 +94,9 @@ jobs:
             build-essential cmake git meson ninja-build pkg-config \
             python3-pip flex bison \
             libdrm-dev libx11-dev libxext-dev libx11-xcb-dev \
-            libxcb-glx0-dev libxcb-shm0-dev libxcb-dri3-dev libxcb-present-dev \
+            libxcb-glx0-dev libxcb-shm0-dev libxcb-dri2-0-dev libxcb-dri3-dev libxcb-present-dev \
             libxcb-sync-dev libxshmfence-dev libxxf86vm-dev libxrandr-dev \
-            libxfixes-dev libxcb-randr0-dev libxcb-xfixes0-dev \
+            libxfixes-dev libxcb-randr0-dev libxcb-xfixes0-dev libxcb-keysyms1-dev \
             zlib1g-dev libzstd-dev libexpat1-dev
           sudo chroot ./rootfs apt-get autoremove -y
           sudo chroot ./rootfs apt-get clean
