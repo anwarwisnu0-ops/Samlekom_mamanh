@@ -162,8 +162,12 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         if (std::string(res) != "Native") {
             wine_cmd += "explorer /desktop=GameRunner," + std::string(res) + " ";
         }
-        wine_cmd += "\"" + std::string(exe) + "\" -force-glcore -nolog";
-
+                if (is_dxvk) {
+            wine_cmd += "\"" + std::string(exe) + "\" -force-d3d11 -nolog";
+        } else {
+            wine_cmd += "\"" + std::string(exe) + "\" -force-glcore -nolog";
+                }
+        
         std::vector<char*> args = {
             const_cast<char*>(proot),
             const_cast<char*>("--kill-on-exit"),
