@@ -118,11 +118,10 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
         setenv("BOX64_DYNAREC_FASTNAN", "1", 1);
         setenv("BOX64_DYNAREC_FASTROUND", "1", 1);
         setenv("BOX64_DYNAREC_WAIT", "1", 1);
-        setenv("BOX64_MMAP32", "1", 1);
 
         // Ringankan Wine & matikan debug log spam
         setenv("WINEESYNC", "1", 1);
-        setenv("WINEDEBUG", "-all", 1);
+        setenv("WINEDEBUG", "err+module", 1);
         setenv("STAGING_SHARED_MEMORY", "0", 1);
         setenv("WINE_LARGE_ADDRESS_AWARE", "1", 1);
 
