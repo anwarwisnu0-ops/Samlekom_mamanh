@@ -329,11 +329,8 @@ class MainActivity : AppCompatActivity() {
             }
             if (!isX11ServerReady()) {
                 runOnUiThread {
-                    setBusy(false)
-                    appendLog("Error: Server Termux:X11 (:0) belum aktif di 127.0.0.1:6000.\n")
-                    appendLog("Buka Termux lalu jalankan: termux-x11 :0 -listen tcp &\n")
+                    appendLog("Info: Probe port 6000 belum merespons, tetap mencoba meluncurkan ke :0...\n")
                 }
-                return@execute
             }
 
             val code = NativeBridge.launchWithRuntime(
