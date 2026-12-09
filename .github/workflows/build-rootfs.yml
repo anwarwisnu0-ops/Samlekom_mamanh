@@ -87,9 +87,10 @@ jobs:
           curl -fL "$DXVK_URL" -o dxvk.tar.gz
           mkdir -p /tmp/dxvk
           tar -xf dxvk.tar.gz -C /tmp/dxvk --strip-components=1
-          mkdir -p ./rootfs/opt/wine/lib/wine/x86_64-windows ./rootfs/opt/wine/lib/wine/i386-windows
-          cp -f /tmp/dxvk/x64/*.dll ./rootfs/opt/wine/lib/wine/x86_64-windows/
-          cp -f /tmp/dxvk/x32/*.dll ./rootfs/opt/wine/lib/wine/i386-windows/
+          mkdir -p ./rootfs/opt/dxvk/x86_64-windows ./rootfs/opt/dxvk/i386-windows
+          cp -f /tmp/dxvk/x64/*.dll ./rootfs/opt/dxvk/x86_64-windows/
+          cp -f /tmp/dxvk/x32/*.dll ./rootfs/opt/dxvk/i386-windows/
+          
 
       - name: Package rootfs.tar.xz
         run: |
