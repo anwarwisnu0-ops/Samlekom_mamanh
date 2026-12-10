@@ -153,20 +153,23 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
 
         // Bersihkan socket wineserver bekas crash & cek keutuhan .wine sebelum init
         std::string wine_cmd =
+                std::string wine_cmd =
             "mkdir -p /tmp /root/.cache/dxvk && chmod 1777 /tmp && "
             "rm -rf /tmp/.wine-* && "
             "if [ ! -f /root/.wine/system.reg ] || "
             "[ ! -f /root/.wine/drive_c/windows/system32/kernel32.dll ] || "
+            "[ ! -f /root/.wine/drive_c/windows/system32/win32u.dll ] || "
             "[ ! -f /root/.wine/drive_c/windows/syswow64/kernel32.dll ] || "
+            "[ ! -f /root/.wine/drive_c/windows/syswow64/win32u.dll ] || "
             "[ ! -f /root/.wine/drive_c/windows/syswow64/ucrtbase.dll ] || "
             "[ ! -f /root/.wine/drive_c/windows/syswow64/user32.dll ]; then "
             "rm -rf /root/.wine; fi && "
             "mkdir -p /root/.wine && chmod 700 /root/.wine && "
             "if [ ! -f /root/.wine/system.reg ]; then "
-            "/usr/local/bin/box64 /opt/wine/bin/wineserver -p 5 && "
-            "/usr/local/bin/box64 " + guest_wine + " wineboot --init && "
+            "WINEDLLOVERRIDES='mscoree,mshtml=' /usr/local/bin/box64 " + guest_wine + " wineboot --init && "
             "/usr/local/bin/box64 /opt/wine/bin/wineserver -w; fi && "
             "/usr/local/bin/box64 /opt/wine/bin/wineserver -p 5 && ";
+        
 
         if (is_dxvk) {
             wine_cmd += "cp -f /opt/dxvk/x86_64-windows/*.dll /root/.wine/drive_c/windows/system32/ && "
