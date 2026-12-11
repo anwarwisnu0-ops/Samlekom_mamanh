@@ -165,9 +165,10 @@ Java_com_example_gamerunner_NativeBridge_launchWithRuntime(
             "rm -rf /root/.wine; fi && "
             "mkdir -p /root/.wine && chmod 700 /root/.wine && "
             "if [ ! -f /root/.wine/system.reg ]; then "
+            "{ /usr/local/bin/box64 /opt/wine/bin/wineserver -f -p30 & } && sleep 2 && "
             "WINEDLLOVERRIDES='mscoree,mshtml=' /usr/local/bin/box64 " + guest_wine + " wineboot --init && "
             "/usr/local/bin/box64 /opt/wine/bin/wineserver -w; fi && "
-            "/usr/local/bin/box64 /opt/wine/bin/wineserver -p 5 && ";
+            "{ /usr/local/bin/box64 /opt/wine/bin/wineserver -f -p30 & } && sleep 2 && ";
 
         if (is_dxvk) {
             wine_cmd += "cp -f /opt/dxvk/x86_64-windows/*.dll /root/.wine/drive_c/windows/system32/ && "
